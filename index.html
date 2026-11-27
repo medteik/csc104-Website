@@ -460,37 +460,68 @@
             <!-- Join Queue Confirmation Modal (hidden, shown by JS) -->
             <div id="join-queue-modal" class="modal-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="modal-heading">
               <div class="modal-card">
-                <h4 id="modal-heading" class="modal-title">Confirm Queue Request</h4>
-                <p class="modal-body">
-                  You are about to join the queue for
-                  <strong id="modal-office-name">Registrar's Office</strong>.
-                </p>
-                <div class="form-group">
-                  <label for="modal-service-type">Service Type or Purpose (Optional)</label>
-                  <input
-                    type="text"
-                    id="modal-service-type"
-                    name="serviceType"
-                    placeholder="e.g., Request Transcript of Records"
-                  />
-                </div>
-                <div class="form-group form-group--checkbox">
-                  <input
-                    type="checkbox"
-                    id="modal-acknowledge"
-                    name="acknowledge"
-                    required
-                  />
-                  <label for="modal-acknowledge">
-                    I understand that the estimated waiting time is approximate and may change.
-                  </label>
-                </div>
-                <div class="modal-actions">
-                  <button type="button" class="btn-primary" id="btn-confirm-join">
-                    Confirm and Join Queue
+                <div class="modal-header">
+                  <div class="modal-header-main">
+                    <div class="modal-header-icon" aria-hidden="true">+</div>
+                    <div>
+                      <h4 id="modal-heading" class="modal-title">Confirm Queue Request</h4>
+                      <p class="modal-subtitle">Review office details and confirm your queue ticket.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-close-join-modal"
+                    class="ql-popup-close"
+                    aria-label="Close modal"
+                  >
+                    &times;
                   </button>
+                </div>
+
+                <div class="modal-scroll-body">
+                  <p class="modal-body">
+                    You are about to join the queue for
+                    <strong id="modal-office-name">Registrar's Office</strong>.
+                  </p>
+
+                  <dl class="ql-popup-dl modal-office-summary" id="modal-office-summary">
+                    <dt>Hours</dt>
+                    <dd id="modal-office-hours">8:00 AM – 5:00 PM</dd>
+                    <dt>Currently Waiting</dt>
+                    <dd id="modal-office-waiting">0 students</dd>
+                    <dt>Est. Avg. Time</dt>
+                    <dd id="modal-office-avg">~10 min / ticket</dd>
+                  </dl>
+
+                  <div class="form-group">
+                    <label for="modal-service-type">Service Type or Purpose (Optional)</label>
+                    <input
+                      type="text"
+                      id="modal-service-type"
+                      name="serviceType"
+                      placeholder="e.g., Request Transcript of Records"
+                    />
+                  </div>
+                  <div class="form-group form-group--checkbox">
+                    <input
+                      type="checkbox"
+                      id="modal-acknowledge"
+                      name="acknowledge"
+                      required
+                    />
+                    <label for="modal-acknowledge">
+                      I understand that the estimated waiting time is approximate and may change.
+                    </label>
+                  </div>
+                  <div id="modal-ack-warning" class="modal-ack-warning" role="alert" hidden></div>
+                </div>
+
+                <div class="modal-actions">
                   <button type="button" class="btn-secondary" id="btn-cancel-modal">
                     Cancel
+                  </button>
+                  <button type="button" class="btn-primary" id="btn-confirm-join">
+                    Confirm and Join Queue
                   </button>
                 </div>
               </div>
@@ -1704,6 +1735,50 @@
 
     </div>
 
+
+    <!-- ================================================================
+         QUEUELESS POPUP SYSTEM
+         Central modal overlay — all custom dialogs render here.
+    ================================================================ -->
+    <div
+      id="ql-popup-overlay"
+      class="ql-popup-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ql-popup-title"
+      aria-describedby="ql-popup-message"
+      aria-hidden="true"
+      hidden
+    >
+      <div class="ql-popup" id="ql-popup">
+        <button
+          type="button"
+          class="ql-popup-close ql-popup-close--floating"
+          id="ql-popup-close-btn"
+          aria-label="Close dialog"
+        >
+          &times;
+        </button>
+        <!-- Icon -->
+        <div class="ql-popup-icon-wrap" id="ql-popup-icon-wrap" aria-hidden="true">
+          <span class="ql-popup-icon" id="ql-popup-icon"></span>
+        </div>
+        <!-- Scrollable content area -->
+        <div class="ql-popup-content">
+          <div class="ql-popup-body">
+            <h3 class="ql-popup-title" id="ql-popup-title"></h3>
+            <p  class="ql-popup-message" id="ql-popup-message"></p>
+          </div>
+          <!-- Optional detail rows (ticket / office info) -->
+          <div class="ql-popup-details" id="ql-popup-details" hidden></div>
+        </div>
+        <!-- Action buttons — built dynamically by qlPopup -->
+        <div class="ql-popup-footer" id="ql-popup-footer"></div>
+      </div>
+    </div>
+
+    <!-- Toast notification container (non-blocking feedback) -->
+    <div id="ql-toast-container" class="ql-toast-container" aria-live="polite" aria-atomic="false"></div>
 
     <!-- Mobile sidebar backdrop overlay -->
     <div id="sidebar-overlay" class="sidebar-overlay" hidden aria-hidden="true"></div>

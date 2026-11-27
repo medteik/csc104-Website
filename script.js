@@ -21,6 +21,223 @@ const TICKET_STATUS = {
 };
 
 // --------------------------------------------------------------------------
+// POPUP SYSTEM
+// Replaces all native alert() and confirm() dialogs with styled UI.
+// Usage:
+//   qlPopup.alert('info'|'warning'|'success'|'error', title, message, details?)
+//   qlPopup.confirm({ type, title, message, details?, confirmLabel, cancelLabel, onConfirm, onCancel? })
+//   qlPopup.toast('success'|'info'|'warning'|'error', message)
+// --------------------------------------------------------------------------
+const qlPopup = (() => {
+  // Icon characters per type
+  const ICONS = {
+    info:        'i',
+    success:     '✓',
+    warning:     '!',
+    error:       '✕',
+    confirm:     '?',
+    destructive: '!'
+  };
+
+  let _onConfirm   = null;
+  let _onCancel    = null;
+  let _focusBefore = null;
+  let _closeTimer  = null;
+  let _initialized = false;
+
+  function _el(id) { return document.getElementById(id); }
+
+  function _prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function _getFocusable(container) {
+    return Array.from(container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(el => el.offsetParent !== null);
+  }
+
+  function _syncScrollLock() {
+    const popupOverlay = _el('ql-popup-overlay');
+    const joinModal = _el('join-queue-modal');
+    const anyOpen = (popupOverlay && !popupOverlay.hidden) || (joinModal && !joinModal.hidden);
+    document.body.style.overflow = anyOpen ? 'hidden' : '';
+  }
+
+  // Core show — builds and displays the popup
+  function show({ type = 'info', title, message, details = null, confirmLabel = 'OK', cancelLabel = null, onConfirm = null, onCancel = null }) {
+    const overlay   = _el('ql-popup-overlay');
+    const iconWrap  = _el('ql-popup-icon-wrap');
+    const iconEl    = _el('ql-popup-icon');
+    const titleEl   = _el('ql-popup-title');
+    const msgEl     = _el('ql-popup-message');
+    const detailsEl = _el('ql-popup-details');
+    const footerEl  = _el('ql-popup-footer');
+
+    if (!overlay) return;
+
+    // Cancel any pending close animation if reopening immediately
+    if (_closeTimer) {
+      clearTimeout(_closeTimer);
+      _closeTimer = null;
+      overlay.classList.remove('ql-popup-overlay--closing');
+    }
+
+    _onConfirm   = onConfirm;
+    _onCancel    = onCancel;
+    if (overlay.hidden) {
+      _focusBefore = document.activeElement;
+    }
+
+    // Icon and type class
+    iconWrap.className  = `ql-popup-icon-wrap ql-popup-icon-wrap--${type}`;
+    iconEl.textContent  = ICONS[type] || 'i';
+
+    titleEl.textContent = title   || '';
+    msgEl.textContent   = message || '';
+
+    // Build detail rows
+    if (details && details.length > 0) {
+      detailsEl.innerHTML = `<dl class="ql-popup-dl">${details.map(d => `<dt>${d.label}</dt><dd>${d.value}</dd>`).join('')}</dl>`;
+      detailsEl.hidden = false;
+    } else {
+      detailsEl.innerHTML = '';
+      detailsEl.hidden = true;
+    }
+
+    // Build footer buttons
+    const confirmClass = type === 'destructive' ? 'ql-popup-btn--destructive' : 'ql-popup-btn--primary';
+    let footerHTML = '';
+    if (cancelLabel) {
+      footerHTML += `<button type="button" class="ql-popup-btn ql-popup-btn--secondary" id="ql-popup-cancel-btn">${cancelLabel}</button>`;
+    }
+    footerHTML += `<button type="button" class="ql-popup-btn ${confirmClass}" id="ql-popup-confirm-btn">${confirmLabel}</button>`;
+    footerEl.innerHTML = footerHTML;
+
+    // Wire buttons with { once: true } — prevents duplicate handlers
+    const confirmBtn = _el('ql-popup-confirm-btn');
+    const cancelBtn  = _el('ql-popup-cancel-btn');
+    confirmBtn.addEventListener('click', _handleConfirm, { once: true });
+    if (cancelBtn) cancelBtn.addEventListener('click', _handleCancel, { once: true });
+
+    // Show overlay, lock scroll
+    overlay.hidden = false;
+    overlay.setAttribute('aria-hidden', 'false');
+    _syncScrollLock();
+
+    // Focus secondary/cancel button on destructive dialogs for safety, else confirm button
+    const initialFocus = (type === 'destructive' && cancelBtn) ? cancelBtn : confirmBtn;
+    requestAnimationFrame(() => { if (initialFocus) initialFocus.focus(); });
+  }
+
+  function _handleConfirm() {
+    const cb = _onConfirm;
+    close();
+    if (cb) cb();
+  }
+
+  function _handleCancel() {
+    const cb = _onCancel;
+    close();
+    if (cb) cb();
+  }
+
+  function close() {
+    const overlay = _el('ql-popup-overlay');
+    if (!overlay || overlay.hidden || _closeTimer) return;
+
+    _onConfirm = null;
+    _onCancel  = null;
+
+    const finishClose = () => {
+      _closeTimer = null;
+      overlay.classList.remove('ql-popup-overlay--closing');
+      overlay.hidden = true;
+      overlay.setAttribute('aria-hidden', 'true');
+      _syncScrollLock();
+      if (_focusBefore && typeof _focusBefore.focus === 'function') {
+        _focusBefore.focus();
+      }
+      _focusBefore = null;
+    };
+
+    if (_prefersReducedMotion()) {
+      finishClose();
+    } else {
+      overlay.classList.add('ql-popup-overlay--closing');
+      _closeTimer = setTimeout(finishClose, 160);
+    }
+  }
+
+  // Single-button alert (info / success / warning / error)
+  function alert(type, title, message, details = null) {
+    show({ type, title, message, details, confirmLabel: 'Got It' });
+  }
+
+  // Two-button confirmation
+  function confirm({ type = 'confirm', title, message, details = null, confirmLabel = 'Confirm', cancelLabel = 'Cancel', onConfirm, onCancel }) {
+    show({ type, title, message, details, confirmLabel, cancelLabel, onConfirm, onCancel });
+  }
+
+  // Non-blocking toast notification
+  function toast(type, message) {
+    const container = _el('ql-toast-container');
+    if (!container) return;
+    const icons = { success: '✓', error: '✕', info: 'i', warning: '!' };
+    const el = document.createElement('div');
+    el.className = `ql-toast ql-toast--${type}`;
+    el.innerHTML = `<span class="ql-toast-icon" aria-hidden="true">${icons[type] || 'i'}</span><span class="ql-toast-msg">${message}</span>`;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('ql-toast--exit');
+      setTimeout(() => el.remove(), 350);
+    }, 3500);
+  }
+
+  // Initialise backdrop click, close button, Tab trap, and Escape key (call once from DOMContentLoaded)
+  function init() {
+    if (_initialized) return;
+    _initialized = true;
+
+    const overlay = _el('ql-popup-overlay');
+    const closeBtn = _el('ql-popup-close-btn');
+    if (!overlay) return;
+
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) close();
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => close());
+    }
+
+    document.addEventListener('keydown', e => {
+      if (overlay.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = _getFocusable(overlay);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
+
+  return { show, alert, confirm, toast, close, init, _syncScrollLock };
+})();
+
+// --------------------------------------------------------------------------
 // 2. INITIAL SEED DATA
 // --------------------------------------------------------------------------
 const SEED_USERS = [
@@ -395,9 +612,25 @@ function showLoginError(msg) {
 }
 
 function handleLogout() {
-  currentUser = null;
-  saveToStorage();
-  showScreen('screen-login');
+  const userName = currentUser ? currentUser.name : 'your account';
+  const userRole = currentUser ? currentUser.role : '';
+  qlPopup.confirm({
+    type: 'confirm',
+    title: 'Sign Out of QueueLess?',
+    message: 'Are you sure you want to end your current session and return to the login screen?',
+    details: currentUser ? [
+      { label: 'Signed In As', value: userName },
+      { label: 'Role',         value: userRole }
+    ] : null,
+    confirmLabel: 'Yes, Sign Out',
+    cancelLabel: 'Stay Signed In',
+    onConfirm: () => {
+      currentUser = null;
+      saveToStorage();
+      showScreen('screen-login');
+      qlPopup.toast('info', 'You have signed out of QueueLess.');
+    }
+  });
 }
 
 function routeUserToDashboard(user) {
@@ -568,24 +801,87 @@ function renderStudentOffices() {
   });
 }
 
+let joinModalFocusBefore = null;
+let joinModalCloseTimer = null;
+
 function openJoinQueueModal(officeId, officeName) {
+  const office = offices.find(o => o.id === officeId);
+  if (!office || office.status !== 'OPEN') {
+    qlPopup.alert('warning', 'Office is Closed',
+      `${office ? office.name : officeName} is currently closed and not accepting queue requests at this time.`);
+    return;
+  }
+
+  if (getStudentActiveTicket(office.id)) {
+    qlPopup.alert('warning', 'Already in Queue',
+      `You already have an active ticket for ${office.name}. You cannot join the same office queue while your ticket is still active.`);
+    return;
+  }
+
   pendingQueueOfficeId = officeId;
   const modal = document.getElementById('join-queue-modal');
   const nameEl = document.getElementById('modal-office-name');
+  const hoursEl = document.getElementById('modal-office-hours');
+  const waitingEl = document.getElementById('modal-office-waiting');
+  const avgEl = document.getElementById('modal-office-avg');
   const ack = document.getElementById('modal-acknowledge');
+  const warnEl = document.getElementById('modal-ack-warning');
   const serviceInput = document.getElementById('modal-service-type');
 
-  if (nameEl) nameEl.textContent = officeName;
+  if (joinModalCloseTimer) {
+    clearTimeout(joinModalCloseTimer);
+    joinModalCloseTimer = null;
+    if (modal) modal.classList.remove('modal-overlay--closing');
+  }
+
+  const waitingCount = getOfficeWaitingTickets(office.id).length;
+
+  if (nameEl) nameEl.textContent = office.name || officeName;
+  if (hoursEl) hoursEl.textContent = office.hours || '8:00 AM – 5:00 PM';
+  if (waitingEl) waitingEl.textContent = `${waitingCount} student${waitingCount === 1 ? '' : 's'}`;
+  if (avgEl) avgEl.textContent = `~${office.avgDuration || 10} min / ticket`;
   if (ack) ack.checked = false;
+  if (warnEl) {
+    warnEl.textContent = '';
+    warnEl.hidden = true;
+  }
   if (serviceInput) serviceInput.value = '';
 
-  if (modal) modal.hidden = false;
+  if (modal) {
+    joinModalFocusBefore = document.activeElement;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    qlPopup._syncScrollLock();
+    requestAnimationFrame(() => {
+      if (serviceInput) serviceInput.focus();
+    });
+  }
 }
 
-function closeJoinQueueModal() {
+function closeJoinQueueModal(immediate = false) {
   pendingQueueOfficeId = null;
   const modal = document.getElementById('join-queue-modal');
-  if (modal) modal.hidden = true;
+  if (!modal || modal.hidden || joinModalCloseTimer) return;
+
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = () => {
+    joinModalCloseTimer = null;
+    modal.classList.remove('modal-overlay--closing');
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    qlPopup._syncScrollLock();
+    if (joinModalFocusBefore && typeof joinModalFocusBefore.focus === 'function') {
+      joinModalFocusBefore.focus();
+    }
+    joinModalFocusBefore = null;
+  };
+
+  if (immediate || reduced) {
+    finish();
+  } else {
+    modal.classList.add('modal-overlay--closing');
+    joinModalCloseTimer = setTimeout(finish, 160);
+  }
 }
 
 function handleConfirmJoinQueue() {
@@ -593,22 +889,34 @@ function handleConfirmJoinQueue() {
 
   const office = offices.find(o => o.id === pendingQueueOfficeId);
   if (!office || office.status !== 'OPEN') {
-    alert('This office is currently closed.');
-    closeJoinQueueModal();
+    closeJoinQueueModal(true);
+    qlPopup.alert('warning', 'Office is Closed',
+      `${office ? office.name : 'This office'} is currently closed and not accepting queue requests at this time.`);
     return;
   }
 
-  // Prevent multiple active tickets per office
+  // Prevent duplicate active ticket for the same office
   if (getStudentActiveTicket(office.id)) {
-    alert(`You already have an active ticket for ${office.name}.`);
-    closeJoinQueueModal();
+    closeJoinQueueModal(true);
+    qlPopup.alert('warning', 'Already in Queue',
+      `You already have an active ticket for ${office.name}. You cannot join the same office queue while your ticket is still active.`);
     return;
   }
 
   const ack = document.getElementById('modal-acknowledge');
+  const warnEl = document.getElementById('modal-ack-warning');
   if (ack && !ack.checked) {
-    alert('Please acknowledge that the estimated waiting time is approximate.');
+    if (warnEl) {
+      warnEl.textContent = 'Warning: Please confirm that you understand the estimated waiting time is approximate before joining.';
+      warnEl.hidden = false;
+    }
+    ack.focus();
     return;
+  }
+
+  if (warnEl) {
+    warnEl.textContent = '';
+    warnEl.hidden = true;
   }
 
   const serviceTypeInput = document.getElementById('modal-service-type');
@@ -623,32 +931,32 @@ function handleConfirmJoinQueue() {
   const newTicket = {
     id: `TKT-${Date.now()}`,
     ticketNumber,
-    studentId: currentUser.id,
+    studentId:   currentUser.id,
     studentName: currentUser.name,
-    officeId: office.id,
-    officeName: office.name,
+    officeId:    office.id,
+    officeName:  office.name,
     serviceType,
-    status: TICKET_STATUS.WAITING,
-    issuedAt: new Date().toISOString(),
+    status:      TICKET_STATUS.WAITING,
+    issuedAt:    new Date().toISOString(),
     completedAt: null
   };
 
   tickets.push(newTicket);
 
-  // Add system notification
   addNotification({
     userId: currentUser.id,
     title: 'Successfully Joined a Queue',
-    body: `You have joined the queue at ${office.name}. Your ticket number is ${ticketNumber}.`,
-    type: 'success'
+    body:  `You have joined the queue at ${office.name}. Your ticket number is ${ticketNumber}.`,
+    type:  'success'
   });
 
   saveToStorage();
   closeJoinQueueModal();
   renderStudentViews();
 
-  // Navigate directly to active ticket view
+  // Navigate to active ticket view and show toast
   navigateToSection('student', 'section-student-active-ticket');
+  qlPopup.toast('success', `Ticket ${ticketNumber} issued for ${office.name}.`);
 }
 
 function renderStudentActiveTicket() {
@@ -712,20 +1020,33 @@ function handleStudentCancelTicket(ticketId) {
   const ticket = tickets.find(t => t.id === ticketId);
   if (!ticket || ticket.status !== TICKET_STATUS.WAITING) return;
 
-  if (!confirm(`Cancel ticket ${ticket.ticketNumber} at ${ticket.officeName}?`)) return;
-
-  ticket.status = TICKET_STATUS.CANCELLED;
-  ticket.completedAt = new Date().toISOString();
-
-  addNotification({
-    userId: currentUser.id,
-    title: 'Ticket Cancelled',
-    body: `Your ticket ${ticket.ticketNumber} at ${ticket.officeName} was cancelled.`,
-    type: 'danger'
+  qlPopup.confirm({
+    type:    'destructive',
+    title:   'Cancel Your Queue Ticket?',
+    message: 'Are you sure you want to cancel this ticket? Cancelling it will remove your current position in the queue. If you still need this service, you will have to join the queue again.',
+    details: [
+      { label: 'Ticket No.',   value: ticket.ticketNumber       },
+      { label: 'Office',       value: ticket.officeName         },
+      { label: 'Service Type', value: ticket.serviceType        },
+      { label: 'Status',       value: ticket.status             },
+      { label: 'Issued',       value: formatDateTime(ticket.issuedAt) }
+    ],
+    confirmLabel: 'Yes, Cancel Ticket',
+    cancelLabel:  'Keep My Ticket',
+    onConfirm: () => {
+      ticket.status      = TICKET_STATUS.CANCELLED;
+      ticket.completedAt = new Date().toISOString();
+      addNotification({
+        userId: currentUser.id,
+        title:  'Ticket Cancelled',
+        body:   `Your ticket ${ticket.ticketNumber} at ${ticket.officeName} was cancelled.`,
+        type:   'danger'
+      });
+      saveToStorage();
+      renderStudentViews();
+      qlPopup.toast('info', `Ticket ${ticket.ticketNumber} has been cancelled.`);
+    }
   });
-
-  saveToStorage();
-  renderStudentViews();
 }
 
 function renderStudentHistory() {
@@ -937,13 +1258,20 @@ function renderStaffViews(office) {
 function handleStaffCallNext(officeId) {
   const currentCalled = getOfficeCalledTicket(officeId);
   if (currentCalled) {
-    alert(`Ticket ${currentCalled.ticketNumber} is currently called.\nPlease complete or skip it before calling the next student.`);
+    qlPopup.alert('warning', 'Ticket Already Being Served',
+      `Ticket ${currentCalled.ticketNumber} is currently being served. Please complete or skip this ticket before calling the next student.`,
+      [
+        { label: 'Active Ticket', value: currentCalled.ticketNumber },
+        { label: 'Student ID',    value: currentCalled.studentId },
+        { label: 'Status',        value: currentCalled.status }
+      ]);
     return;
   }
 
   const waiting = getOfficeWaitingTickets(officeId);
   if (waiting.length === 0) {
-    alert('There are no waiting students in the queue.');
+    qlPopup.alert('info', 'Queue is Empty',
+      'There are no students currently waiting in the queue.');
     return;
   }
 
@@ -952,13 +1280,14 @@ function handleStaffCallNext(officeId) {
 
   addNotification({
     userId: nextTicket.studentId,
-    title: 'Your Ticket Has Been Called!',
-    body: `Ticket ${nextTicket.ticketNumber} has been called. Please proceed to the service counter immediately.`,
-    type: 'alert'
+    title:  'Your Ticket Has Been Called!',
+    body:   `Ticket ${nextTicket.ticketNumber} has been called. Please proceed to the service counter immediately.`,
+    type:   'alert'
   });
 
   saveToStorage();
   renderStaffViews();
+  qlPopup.toast('success', `Ticket ${nextTicket.ticketNumber} has been called.`);
 }
 
 function callSpecificTicket(ticketId) {
@@ -967,7 +1296,13 @@ function callSpecificTicket(ticketId) {
 
   const currentCalled = getOfficeCalledTicket(ticket.officeId);
   if (currentCalled) {
-    alert(`Ticket ${currentCalled.ticketNumber} is currently being served.\nPlease complete or skip it first.`);
+    qlPopup.alert('warning', 'Ticket Already Being Served',
+      `Ticket ${currentCalled.ticketNumber} is currently being served. Please complete or skip it before calling another student.`,
+      [
+        { label: 'Active Ticket', value: currentCalled.ticketNumber },
+        { label: 'Student ID',    value: currentCalled.studentId },
+        { label: 'Status',        value: currentCalled.status }
+      ]);
     return;
   }
 
@@ -975,57 +1310,73 @@ function callSpecificTicket(ticketId) {
 
   addNotification({
     userId: ticket.studentId,
-    title: 'Your Ticket Has Been Called!',
-    body: `Ticket ${ticket.ticketNumber} has been called. Please proceed to the counter.`,
-    type: 'alert'
+    title:  'Your Ticket Has Been Called!',
+    body:   `Ticket ${ticket.ticketNumber} has been called. Please proceed to the counter.`,
+    type:   'alert'
   });
 
   saveToStorage();
   renderStaffViews();
+  qlPopup.toast('success', `Ticket ${ticket.ticketNumber} has been called.`);
 }
 
 function handleStaffCompleteTicket(officeId) {
   const called = getOfficeCalledTicket(officeId);
   if (!called) {
-    alert('No ticket is currently called.');
+    qlPopup.alert('info', 'No Active Ticket',
+      'There is no ticket currently being called. Use "Call Next Ticket" to serve the next student in queue.');
     return;
   }
 
-  called.status = TICKET_STATUS.COMPLETED;
+  called.status      = TICKET_STATUS.COMPLETED;
   called.completedAt = new Date().toISOString();
 
   addNotification({
     userId: called.studentId,
-    title: 'Ticket Completed',
-    body: `Your ticket ${called.ticketNumber} at ${called.officeName} was completed. Thank you!`,
-    type: 'success'
+    title:  'Ticket Completed',
+    body:   `Your ticket ${called.ticketNumber} at ${called.officeName} was completed. Thank you!`,
+    type:   'success'
   });
 
   saveToStorage();
   renderStaffViews();
+  qlPopup.toast('success', `Ticket ${called.ticketNumber} marked as completed.`);
 }
 
 function handleStaffSkipTicket(officeId) {
   const called = getOfficeCalledTicket(officeId);
   if (!called) {
-    alert('No ticket is currently called to skip.');
+    qlPopup.alert('info', 'No Active Ticket',
+      'There is no ticket currently being called. Use "Call Next Ticket" first.');
     return;
   }
 
-  if (!confirm(`Cancel / Skip ticket ${called.ticketNumber}?`)) return;
-
-  called.status = TICKET_STATUS.CANCELLED;
-  called.completedAt = new Date().toISOString();
-
-  addNotification({
-    userId: called.studentId,
-    title: 'Ticket Cancelled by Staff',
-    body: `Your ticket ${called.ticketNumber} was skipped or cancelled by office staff.`,
-    type: 'danger'
+  qlPopup.confirm({
+    type:    'destructive',
+    title:   'Skip This Ticket?',
+    message: "Are you sure you want to skip this ticket? This action will cancel the student's current queue ticket.",
+    details: [
+      { label: 'Ticket No.', value: called.ticketNumber },
+      { label: 'Student ID', value: called.studentId   },
+      { label: 'Office',     value: called.officeName  },
+      { label: 'Status',     value: called.status      }
+    ],
+    confirmLabel: 'Yes, Skip Ticket',
+    cancelLabel:  'Go Back',
+    onConfirm: () => {
+      called.status      = TICKET_STATUS.CANCELLED;
+      called.completedAt = new Date().toISOString();
+      addNotification({
+        userId: called.studentId,
+        title:  'Ticket Cancelled by Staff',
+        body:   `Your ticket ${called.ticketNumber} was skipped or cancelled by office staff.`,
+        type:   'danger'
+      });
+      saveToStorage();
+      renderStaffViews();
+      qlPopup.toast('info', `Ticket ${called.ticketNumber} has been skipped.`);
+    }
   });
-
-  saveToStorage();
-  renderStaffViews();
 }
 
 // --------------------------------------------------------------------------
@@ -1108,15 +1459,39 @@ function toggleOfficeStatus(officeId) {
 }
 
 function deleteOffice(officeId) {
+  const office = offices.find(o => o.id === officeId);
+  if (!office) return;
+
   const activeTickets = tickets.filter(t => t.officeId === officeId && (t.status === TICKET_STATUS.WAITING || t.status === TICKET_STATUS.CALLED));
   if (activeTickets.length > 0) {
-    alert('Cannot delete office while there are active tickets in its queue.');
+    qlPopup.alert('warning', 'Cannot Delete Office',
+      `${office.name} still has active tickets in its queue and cannot be deleted until all active tickets are completed or cancelled.`,
+      [
+        { label: 'Office Name',    value: office.name },
+        { label: 'Office ID',      value: office.id },
+        { label: 'Active Tickets', value: `${activeTickets.length} active ticket${activeTickets.length === 1 ? '' : 's'}` }
+      ]);
     return;
   }
-  if (!confirm('Are you sure you want to delete this office?')) return;
-  offices = offices.filter(o => o.id !== officeId);
-  saveToStorage();
-  renderAdminViews();
+
+  qlPopup.confirm({
+    type:    'destructive',
+    title:   'Delete This Office?',
+    message: 'Are you sure you want to delete this office? This action cannot be easily reversed.',
+    details: [
+      { label: 'Office Name', value: office.name },
+      { label: 'Office ID',   value: office.id   },
+      { label: 'Action Note', value: 'Permanent administrative deletion' }
+    ],
+    confirmLabel: 'Yes, Delete Office',
+    cancelLabel:  'Keep Office',
+    onConfirm: () => {
+      offices = offices.filter(o => o.id !== officeId);
+      saveToStorage();
+      renderAdminViews();
+      qlPopup.toast('info', `Office "${office.name}" has been deleted.`);
+    }
+  });
 }
 
 function handleAddOffice(e) {
@@ -1127,8 +1502,16 @@ function handleAddOffice(e) {
   const avg = parseInt(document.getElementById('new-office-avg').value, 10);
   const status = document.getElementById('new-office-status').value;
 
-  if (!name || !desc || !hours || !status || isNaN(avg) || avg < 1) {
-    alert('Please fill out all required office fields.');
+  const missing = [];
+  if (!name) missing.push('Office Name');
+  if (!desc) missing.push('Description');
+  if (!hours) missing.push('Operating Hours');
+  if (isNaN(avg) || avg < 1) missing.push('Avg. Service Duration (must be at least 1 minute)');
+  if (!status) missing.push('Initial Status');
+
+  if (missing.length > 0) {
+    qlPopup.alert('warning', 'Invalid Office Details',
+      `Please correct or complete the following before adding the office: ${missing.join(', ')}.`);
     return;
   }
 
@@ -1150,6 +1533,7 @@ function handleAddOffice(e) {
   document.getElementById('add-office-form').reset();
   document.getElementById('add-office-form-container').hidden = true;
   renderAdminViews();
+  qlPopup.toast('success', `Office "${name}" (${newId}) has been added.`);
 }
 
 function renderAdminUserTable() {
@@ -1186,12 +1570,35 @@ function toggleUserStatus(userId) {
   const user = users.find(u => u.id === userId);
   if (!user) return;
   if (user.id === currentUser.id) {
-    alert('You cannot deactivate your own account.');
+    qlPopup.alert('warning', 'Action Not Permitted',
+      'You cannot deactivate your own administrator account while you are signed in.');
     return;
   }
-  user.status = user.status === 'Active' ? 'Inactive' : 'Active';
-  saveToStorage();
-  renderAdminUserTable();
+
+  const isDeactivating = user.status === 'Active';
+  const nextStatus = isDeactivating ? 'Inactive' : 'Active';
+
+  qlPopup.confirm({
+    type: isDeactivating ? 'destructive' : 'confirm',
+    title: isDeactivating ? 'Deactivate User Account?' : 'Activate User Account?',
+    message: isDeactivating
+      ? 'Deactivating this user will prevent them from signing into QueueLess until reactivated.'
+      : 'Activating this user will restore their access to QueueLess.',
+    details: [
+      { label: 'User ID',        value: user.id },
+      { label: 'Full Name',      value: user.name },
+      { label: 'Role',           value: user.role },
+      { label: 'Current Status', value: user.status }
+    ],
+    confirmLabel: isDeactivating ? 'Yes, Deactivate' : 'Yes, Activate',
+    cancelLabel: 'Cancel',
+    onConfirm: () => {
+      user.status = nextStatus;
+      saveToStorage();
+      renderAdminUserTable();
+      qlPopup.toast('success', `${user.name} is now ${nextStatus}.`);
+    }
+  });
 }
 
 function handleAddUser(e) {
@@ -1202,13 +1609,22 @@ function handleAddUser(e) {
   const role = document.getElementById('new-user-role').value;
   const assignedOffice = document.getElementById('new-user-office').value;
 
-  if (!name || !userId || !email || !role) {
-    alert('Please complete all required fields.');
+  const missing = [];
+  if (!name) missing.push('Full Name');
+  if (!userId) missing.push('User ID / Student ID');
+  if (!email) missing.push('Email Address');
+  if (!role) missing.push('Role');
+
+  if (missing.length > 0) {
+    qlPopup.alert('warning', 'Incomplete User Details',
+      `Please fill in all required fields before creating the user account: ${missing.join(', ')}.`);
     return;
   }
 
   if (users.find(u => u.id === userId || u.username.toLowerCase() === userId.toLowerCase())) {
-    alert('A user with this ID or username already exists.');
+    qlPopup.alert('warning', 'Duplicate User ID',
+      'An account with this User ID or username already exists. Please enter a unique ID.',
+      [{ label: 'Entered ID', value: userId }]);
     return;
   }
 
@@ -1227,6 +1643,7 @@ function handleAddUser(e) {
   document.getElementById('add-user-form').reset();
   document.getElementById('add-user-form-container').hidden = true;
   renderAdminViews();
+  qlPopup.toast('success', `User "${name}" (${userId}) has been created.`);
 }
 
 function renderAdminTransactionsTable() {
@@ -1394,7 +1811,60 @@ function initEventListeners() {
   if (confirmJoinBtn) confirmJoinBtn.addEventListener('click', handleConfirmJoinQueue);
 
   const cancelModalBtn = document.getElementById('btn-cancel-modal');
-  if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeJoinQueueModal);
+  if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeJoinQueueModal());
+
+  const closeJoinBtn = document.getElementById('btn-close-join-modal');
+  if (closeJoinBtn) closeJoinBtn.addEventListener('click', () => closeJoinQueueModal());
+
+  const joinModal = document.getElementById('join-queue-modal');
+  if (joinModal) {
+    joinModal.addEventListener('click', e => {
+      if (e.target === joinModal) closeJoinQueueModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (joinModal.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeJoinQueueModal();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = Array.from(joinModal.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(el => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
+
+  const ackCheckbox = document.getElementById('modal-acknowledge');
+  if (ackCheckbox) {
+    ackCheckbox.addEventListener('change', () => {
+      const warnEl = document.getElementById('modal-ack-warning');
+      if (ackCheckbox.checked && warnEl) {
+        warnEl.textContent = '';
+        warnEl.hidden = true;
+      }
+    });
+  }
+
+  // Student profile edit info notice
+  const editProfileBtn = document.getElementById('btn-edit-profile');
+  if (editProfileBtn) {
+    editProfileBtn.addEventListener('click', () => {
+      qlPopup.alert('info', 'University Profile Records',
+        'Student profile details are synced with university registrar records. Please contact the Registrar’s Office if your personal information needs updating.');
+    });
+  }
 
   // Student mark all notifications as read
   const markReadBtn = document.getElementById('btn-mark-all-read');
@@ -1467,6 +1937,7 @@ function initEventListeners() {
 // 11. APPLICATION BOOTSTRAP
 // --------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+  qlPopup.init();
   initEventListeners();
 
   // If a user session is remembered, route directly to their dashboard; else show login
