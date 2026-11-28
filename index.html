@@ -36,94 +36,282 @@
         </div>
 
         <div class="login-card">
-          <h2 class="login-card-heading">Sign in to your account</h2>
-
-          <div
-            id="login-error"
-            class="login-error"
-            role="alert"
-            aria-live="polite"
-            aria-atomic="true"
-            hidden
-          >
-            Invalid credentials. Please try again.
+          <!-- Auth Mode Tabs -->
+          <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              id="tab-signin"
+              class="auth-tab auth-tab--active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-signin"
+              data-auth-tab="signin"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              id="tab-signup"
+              class="auth-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-signup"
+              data-auth-tab="signup"
+            >
+              Create Student Account
+            </button>
           </div>
 
-          <form id="login-form" class="login-form" novalidate>
+          <!-- Panel 1: Sign In -->
+          <div id="panel-signin" role="tabpanel" aria-labelledby="tab-signin">
+            <h2 class="login-card-heading">Sign in to your account</h2>
 
-            <div class="form-group">
-              <label for="login-username">Student ID or Username</label>
-              <input
-                type="text"
-                id="login-username"
-                name="username"
-                placeholder="e.g., 2024-00001 or staff01"
-                autocomplete="username"
-                required
-                aria-describedby="login-username-hint"
-              />
-              <span id="login-username-hint" class="form-hint">
-                Students: use your university student ID.
-                Staff and admins: use your assigned username.
-              </span>
+            <div
+              id="login-error"
+              class="login-error"
+              role="alert"
+              aria-live="polite"
+              aria-atomic="true"
+              hidden
+            >
+              Invalid credentials. Please try again.
             </div>
 
-            <div class="form-group">
-              <label for="login-password">Password</label>
-              <div class="input-with-toggle">
+            <form id="login-form" class="login-form" novalidate>
+
+              <div class="form-group">
+                <label for="login-username">Student ID or Username</label>
                 <input
-                  type="password"
-                  id="login-password"
-                  name="password"
-                  placeholder="Enter your password"
-                  autocomplete="current-password"
+                  type="text"
+                  id="login-username"
+                  name="username"
+                  placeholder="e.g., 2024-00001 or staff01"
+                  autocomplete="username"
+                  maxlength="50"
                   required
+                  aria-describedby="login-username-hint"
                 />
-                <button
-                  type="button"
-                  id="toggle-password"
-                  class="btn-toggle-password"
-                  aria-label="Show password"
-                  aria-controls="login-password"
-                >
-                  Show
+                <span id="login-username-hint" class="form-hint">
+                  Students: use your university student ID or username.
+                  Staff and admins: use your assigned username.
+                </span>
+              </div>
+
+              <div class="form-group">
+                <label for="login-password">Password</label>
+                <div class="input-with-toggle">
+                  <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    maxlength="72"
+                    required
+                  />
+                  <button
+                    type="button"
+                    id="toggle-password"
+                    class="btn-toggle-password"
+                    aria-label="Show password"
+                    aria-controls="login-password"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group form-group--checkbox">
+                <input
+                  type="checkbox"
+                  id="remember-me"
+                  name="rememberMe"
+                />
+                <label for="remember-me">Remember me on this device</label>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-login" class="btn-primary btn--full-width">
+                  Sign In
                 </button>
               </div>
+
+            </form>
+
+            <div id="login-demo-hint" class="login-demo-hint" aria-label="Demo credentials for prototype testing">
+              <p class="demo-hint-title">Prototype demo accounts:</p>
+              <ul class="demo-accounts">
+                <li>
+                  <strong>Student:</strong>
+                  ID <code>2024-00001</code> / password <code>student</code>
+                </li>
+                <li>
+                  <strong>Staff:</strong>
+                  username <code>staff01</code> / password <code>staff</code>
+                </li>
+                <li>
+                  <strong>Admin:</strong>
+                  username <code>admin01</code> / password <code>admin</code>
+                </li>
+              </ul>
             </div>
+          </div>
 
-            <div class="form-group form-group--checkbox">
-              <input
-                type="checkbox"
-                id="remember-me"
-                name="rememberMe"
-              />
-              <label for="remember-me">Remember me on this device</label>
-            </div>
+          <!-- Panel 2: Create Student Account (Student-only public registration) -->
+          <div id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" hidden>
+            <h2 class="login-card-heading">Create student account</h2>
 
-            <div class="form-actions">
-              <button type="submit" id="btn-login" class="btn-primary btn--full-width">
-                Sign In
-              </button>
-            </div>
+            <div
+              id="signup-error"
+              class="login-error"
+              role="alert"
+              aria-live="polite"
+              aria-atomic="true"
+              hidden
+            ></div>
 
-          </form>
+            <form id="signup-form" class="login-form" novalidate>
 
-          <div class="login-demo-hint" aria-label="Demo credentials for prototype testing">
-            <p class="demo-hint-title">Prototype demo accounts:</p>
-            <ul class="demo-accounts">
-              <li>
-                <strong>Student:</strong>
-                ID <code>2024-00001</code> / password <code>student</code>
-              </li>
-              <li>
-                <strong>Staff:</strong>
-                username <code>staff01</code> / password <code>staff</code>
-              </li>
-              <li>
-                <strong>Admin:</strong>
-                username <code>admin01</code> / password <code>admin</code>
-              </li>
-            </ul>
+              <div class="form-group">
+                <label for="signup-university-id">University / Student ID <abbr title="required">*</abbr></label>
+                <input
+                  type="text"
+                  id="signup-university-id"
+                  name="universityId"
+                  placeholder="e.g., 2024-00002"
+                  maxlength="30"
+                  required
+                  aria-describedby="signup-university-id-hint"
+                />
+                <span id="signup-university-id-hint" class="form-hint">
+                  5–30 characters; letters, numbers, and hyphens only.
+                </span>
+              </div>
+
+              <div class="form-group">
+                <label for="signup-username">Username <abbr title="required">*</abbr></label>
+                <input
+                  type="text"
+                  id="signup-username"
+                  name="username"
+                  placeholder="e.g., juan.delacruz"
+                  autocomplete="username"
+                  maxlength="30"
+                  required
+                  aria-describedby="signup-username-hint"
+                />
+                <span id="signup-username-hint" class="form-hint">
+                  3–30 characters (letters, numbers, underscore, dot).
+                </span>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="signup-first-name">First Name <abbr title="required">*</abbr></label>
+                  <input
+                    type="text"
+                    id="signup-first-name"
+                    name="firstName"
+                    placeholder="e.g., Juan"
+                    autocomplete="given-name"
+                    maxlength="100"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="signup-last-name">Last Name <abbr title="required">*</abbr></label>
+                  <input
+                    type="text"
+                    id="signup-last-name"
+                    name="lastName"
+                    placeholder="e.g., Dela Cruz"
+                    autocomplete="family-name"
+                    maxlength="100"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="signup-email">Email Address <abbr title="required">*</abbr></label>
+                <input
+                  type="email"
+                  id="signup-email"
+                  name="email"
+                  placeholder="e.g., 2024-00002@university.edu.ph"
+                  autocomplete="email"
+                  maxlength="255"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="signup-phone">Phone Number <span class="form-optional">(Optional)</span></label>
+                <input
+                  type="tel"
+                  id="signup-phone"
+                  name="phoneNumber"
+                  placeholder="e.g., +63 912 345 6789"
+                  autocomplete="tel"
+                  maxlength="20"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="signup-password">Password <abbr title="required">*</abbr></label>
+                <div class="input-with-toggle">
+                  <input
+                    type="password"
+                    id="signup-password"
+                    name="password"
+                    placeholder="8–72 characters"
+                    autocomplete="new-password"
+                    maxlength="72"
+                    required
+                  />
+                  <button
+                    type="button"
+                    id="toggle-signup-password"
+                    class="btn-toggle-password"
+                    aria-label="Show password"
+                    aria-controls="signup-password"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="signup-confirm-password">Confirm Password <abbr title="required">*</abbr></label>
+                <div class="input-with-toggle">
+                  <input
+                    type="password"
+                    id="signup-confirm-password"
+                    name="confirmPassword"
+                    placeholder="Re-enter your password"
+                    autocomplete="new-password"
+                    maxlength="72"
+                    required
+                  />
+                  <button
+                    type="button"
+                    id="toggle-signup-confirm-password"
+                    class="btn-toggle-password"
+                    aria-label="Show confirm password"
+                    aria-controls="signup-confirm-password"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-signup" class="btn-primary btn--full-width">
+                  Create Student Account
+                </button>
+              </div>
+
+            </form>
           </div>
 
         </div>
@@ -499,9 +687,11 @@
                       type="text"
                       id="modal-service-type"
                       name="serviceType"
+                      maxlength="120"
                       placeholder="e.g., Request Transcript of Records"
                     />
                   </div>
+                  <div id="modal-service-warning" class="modal-ack-warning" role="alert" hidden></div>
                   <div class="form-group form-group--checkbox">
                     <input
                       type="checkbox"
@@ -602,7 +792,7 @@
                   Cancel This Ticket
                 </button>
                 <p id="cancel-ticket-warning" class="form-hint">
-                  Cancellation is only available for tickets with WAITING status.
+                  Cancellation is available for active tickets (WAITING or CALLED).
                 </p>
               </div>
 
@@ -628,7 +818,7 @@
               <p>Your completed and cancelled queue tickets will appear here.</p>
             </div>
 
-            <div class="table-container" role="region" aria-label="Queue history table" tabindex="0">
+            <div id="student-history-table-container" class="table-container" role="region" aria-label="Queue history table" tabindex="0">
               <table id="student-history-table">
                 <caption>Queue Transaction History</caption>
                 <thead>
@@ -784,11 +974,17 @@
                   <dt>Student ID</dt>
                   <dd id="profile-student-id">2024-00001</dd>
 
+                  <dt>Username</dt>
+                  <dd id="profile-username">2024-00001</dd>
+
                   <dt>Full Name</dt>
                   <dd id="profile-full-name">Sample Student Name</dd>
 
                   <dt>Email Address</dt>
                   <dd id="profile-email">2024-00001@university.edu.ph</dd>
+
+                  <dt>Phone Number</dt>
+                  <dd id="profile-phone">—</dd>
 
                   <dt>Account Role</dt>
                   <dd>
@@ -1307,10 +1503,10 @@
                       <th scope="col">Completed Today</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody id="admin-office-summary-tbody">
                     <tr>
                       <td>Registrar's Office</td>
-                      <td><span class="office-status office-status--open">Open</span></td>
+                      <td><span class="office-status office-status--active">Active</span></td>
                       <td>6</td>
                       <td>13</td>
                     </tr>
@@ -1361,30 +1557,36 @@
               <form id="add-office-form" class="admin-form" novalidate>
                 <div class="form-group">
                   <label for="new-office-name">Office Name <abbr title="required">*</abbr></label>
-                  <input type="text" id="new-office-name" name="officeName" required placeholder="e.g., Scholarship Office" />
+                  <input type="text" id="new-office-name" name="officeName" maxlength="100" required placeholder="e.g., Scholarship Office" />
+                </div>
+                <div class="form-group">
+                  <label for="new-office-prefix">Ticket Prefix <abbr title="required">*</abbr></label>
+                  <input type="text" id="new-office-prefix" name="ticketPrefix" maxlength="5" required placeholder="e.g., SCH (2–5 uppercase letters)" />
+                  <span class="form-hint">2–5 uppercase letters used for ticket numbers (e.g., SCH-001).</span>
                 </div>
                 <div class="form-group">
                   <label for="new-office-desc">Description <abbr title="required">*</abbr></label>
-                  <input type="text" id="new-office-desc" name="officeDesc" required placeholder="Short description of services" />
+                  <input type="text" id="new-office-desc" name="officeDesc" maxlength="255" required placeholder="Short description of services" />
                 </div>
                 <div class="form-group">
                   <label for="new-office-hours">Operating Hours <abbr title="required">*</abbr></label>
-                  <input type="text" id="new-office-hours" name="officeHours" required placeholder="e.g., Mon–Fri, 8AM–5PM" />
+                  <input type="text" id="new-office-hours" name="officeHours" maxlength="100" required placeholder="e.g., Mon–Fri, 8AM–5PM" />
                 </div>
                 <div class="form-group">
                   <label for="new-office-avg">Avg. Service Duration (minutes) <abbr title="required">*</abbr></label>
-                  <input type="number" id="new-office-avg" name="avgDuration" min="1" required placeholder="e.g., 10" />
+                  <input type="number" id="new-office-avg" name="avgDuration" min="1" max="240" required placeholder="e.g., 10" />
                 </div>
                 <div class="form-group">
                   <label for="new-office-status">Initial Status <abbr title="required">*</abbr></label>
                   <select id="new-office-status" name="officeStatus" required>
                     <option value="">-- Select status --</option>
-                    <option value="OPEN">Open</option>
+                    <option value="ACTIVE">Active (Open)</option>
                     <option value="CLOSED">Closed</option>
+                    <option value="UNAVAILABLE">Unavailable</option>
                   </select>
                 </div>
                 <div class="form-actions">
-                  <button type="submit" class="btn-primary">Add Office</button>
+                  <button type="submit" id="btn-submit-add-office" class="btn-primary">Add Office</button>
                   <button type="button" class="btn-secondary" id="btn-cancel-add-office">Cancel</button>
                 </div>
               </form>
@@ -1474,39 +1676,67 @@
             <div id="add-user-form-container" class="form-panel" hidden>
               <h4>Add New User</h4>
               <form id="add-user-form" class="admin-form" novalidate>
-                <div class="form-group">
-                  <label for="new-user-name">Full Name <abbr title="required">*</abbr></label>
-                  <input type="text" id="new-user-name" name="fullName" required placeholder="e.g., Juan Dela Cruz" />
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="new-user-first-name">First Name <abbr title="required">*</abbr></label>
+                    <input type="text" id="new-user-first-name" name="firstName" maxlength="100" required placeholder="e.g., Juan" />
+                  </div>
+                  <div class="form-group">
+                    <label for="new-user-last-name">Last Name <abbr title="required">*</abbr></label>
+                    <input type="text" id="new-user-last-name" name="lastName" maxlength="100" required placeholder="e.g., Dela Cruz" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="new-user-university-id">University / Staff ID <abbr title="required">*</abbr></label>
+                    <input type="text" id="new-user-university-id" name="universityId" maxlength="30" required placeholder="e.g., 2024-00099 or STF-002" />
+                  </div>
+                  <div class="form-group">
+                    <label for="new-user-username">Username <abbr title="required">*</abbr></label>
+                    <input type="text" id="new-user-username" name="username" maxlength="30" required placeholder="e.g., juan.delacruz" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="new-user-email">Email Address <abbr title="required">*</abbr></label>
+                    <input type="email" id="new-user-email" name="email" maxlength="255" required placeholder="e.g., user@university.edu.ph" />
+                  </div>
+                  <div class="form-group">
+                    <label for="new-user-phone">Phone Number <span class="form-optional">(Optional)</span></label>
+                    <input type="tel" id="new-user-phone" name="phoneNumber" maxlength="20" placeholder="e.g., +63 912 345 6789" />
+                  </div>
                 </div>
                 <div class="form-group">
-                  <label for="new-user-id">User ID / Student ID <abbr title="required">*</abbr></label>
-                  <input type="text" id="new-user-id" name="userId" required placeholder="e.g., 2024-00099" />
+                  <label for="new-user-password">Initial Password (Dev Mock) <abbr title="required">*</abbr></label>
+                  <div class="input-with-toggle">
+                    <input type="password" id="new-user-password" name="password" maxlength="72" required placeholder="8–72 characters" />
+                    <button type="button" id="toggle-new-user-password" class="btn-toggle-password" aria-label="Show password" aria-controls="new-user-password">Show</button>
+                  </div>
+                  <span class="form-hint">Dev-only mock credential; real accounts will be hashed by the backend.</span>
                 </div>
-                <div class="form-group">
-                  <label for="new-user-email">Email Address <abbr title="required">*</abbr></label>
-                  <input type="email" id="new-user-email" name="email" required placeholder="e.g., user@university.edu.ph" />
-                </div>
-                <div class="form-group">
-                  <label for="new-user-role">Role <abbr title="required">*</abbr></label>
-                  <select id="new-user-role" name="role" required>
-                    <option value="">-- Select role --</option>
-                    <option value="STUDENT">Student</option>
-                    <option value="STAFF">Staff</option>
-                    <option value="ADMIN">Administrator</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="new-user-office">Assigned Office (Staff only)</label>
-                  <select id="new-user-office" name="assignedOffice">
-                    <option value="">-- None / N/A --</option>
-                    <option value="OFF-001">Registrar's Office</option>
-                    <option value="OFF-002">Cashier's Office</option>
-                    <option value="OFF-003">University Clinic</option>
-                    <option value="OFF-004">IT Office</option>
-                  </select>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="new-user-role">Role <abbr title="required">*</abbr></label>
+                    <select id="new-user-role" name="role" required>
+                      <option value="">-- Select role --</option>
+                      <option value="STUDENT">Student</option>
+                      <option value="STAFF">Staff</option>
+                      <option value="ADMIN">Administrator</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="new-user-office">Assigned Office (Staff only)</label>
+                    <select id="new-user-office" name="assignedOffice">
+                      <option value="">-- None / N/A --</option>
+                      <option value="OFF-001">Registrar's Office</option>
+                      <option value="OFF-002">Cashier's Office</option>
+                      <option value="OFF-003">University Clinic</option>
+                      <option value="OFF-004">Information Technology Office</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="form-actions">
-                  <button type="submit" class="btn-primary">Add User</button>
+                  <button type="submit" id="btn-submit-add-user" class="btn-primary">Add User</button>
                   <button type="button" class="btn-secondary" id="btn-cancel-add-user">Cancel</button>
                 </div>
               </form>
@@ -1771,6 +2001,18 @@
           </div>
           <!-- Optional detail rows (ticket / office info) -->
           <div class="ql-popup-details" id="ql-popup-details" hidden></div>
+          <!-- Optional remarks/input field inside popup -->
+          <div class="ql-popup-input-wrap" id="ql-popup-input-wrap" hidden>
+            <label for="ql-popup-input" class="ql-popup-input-label" id="ql-popup-input-label"></label>
+            <textarea
+              id="ql-popup-input"
+              class="ql-popup-textarea"
+              rows="2"
+              maxlength="200"
+              placeholder=""
+            ></textarea>
+            <p class="ql-popup-input-error" id="ql-popup-input-error" role="alert" hidden></p>
+          </div>
         </div>
         <!-- Action buttons — built dynamically by qlPopup -->
         <div class="ql-popup-footer" id="ql-popup-footer"></div>
