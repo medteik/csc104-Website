@@ -80,20 +80,19 @@
             <form id="login-form" class="login-form" novalidate>
 
               <div class="form-group">
-                <label for="login-username">Student ID or Username</label>
+                <label for="login-username">University ID or Username</label>
                 <input
                   type="text"
                   id="login-username"
                   name="username"
-                  placeholder="e.g., 2024-00001 or staff01"
+                  placeholder="e.g., 2024-00001 or juan.delacruz"
                   autocomplete="username"
                   maxlength="50"
                   required
                   aria-describedby="login-username-hint"
                 />
                 <span id="login-username-hint" class="form-hint">
-                  Students: use your university student ID or username.
-                  Staff and admins: use your assigned username.
+                  Use your assigned university/staff ID or username.
                 </span>
               </div>
 
@@ -121,13 +120,18 @@
                 </div>
               </div>
 
-              <div class="form-group form-group--checkbox">
-                <input
-                  type="checkbox"
-                  id="remember-me"
-                  name="rememberMe"
-                />
-                <label for="remember-me">Remember me on this device</label>
+              <div class="form-row-between">
+                <div class="form-group form-group--checkbox">
+                  <input
+                    type="checkbox"
+                    id="remember-me"
+                    name="rememberMe"
+                  />
+                  <label for="remember-me">Remember me on this device</label>
+                </div>
+                <button type="button" id="btn-forgot-password" class="btn-link">
+                  Forgot password?
+                </button>
               </div>
 
               <div class="form-actions">
@@ -138,23 +142,14 @@
 
             </form>
 
-            <div id="login-demo-hint" class="login-demo-hint" aria-label="Demo credentials for prototype testing">
-              <p class="demo-hint-title">Prototype demo accounts:</p>
-              <ul class="demo-accounts">
-                <li>
-                  <strong>Student:</strong>
-                  ID <code>2024-00001</code> / password <code>student</code>
-                </li>
-                <li>
-                  <strong>Staff:</strong>
-                  username <code>staff01</code> / password <code>staff</code>
-                </li>
-                <li>
-                  <strong>Admin:</strong>
-                  username <code>admin01</code> / password <code>admin</code>
-                </li>
-              </ul>
+            <div class="login-role-note">
+              <p>Staff or administrator? Sign in with your assigned credentials or contact your system administrator.</p>
             </div>
+
+            <p class="auth-switch-prompt">
+              New student?
+              <button type="button" class="btn-link" data-auth-tab="signup">Create a student account</button>
+            </p>
           </div>
 
           <!-- Panel 2: Create Student Account (Student-only public registration) -->
@@ -303,6 +298,10 @@
                     Show
                   </button>
                 </div>
+                <ul id="signup-password-rules" class="password-rules" aria-live="polite">
+                  <li id="rule-pw-length" class="password-rule">8–72 characters</li>
+                  <li id="rule-pw-match" class="password-rule">Passwords match</li>
+                </ul>
               </div>
 
               <div class="form-actions">
@@ -312,6 +311,11 @@
               </div>
 
             </form>
+
+            <p class="auth-switch-prompt">
+              Already have an account?
+              <button type="button" class="btn-link" data-auth-tab="signin">Sign in</button>
+            </p>
           </div>
 
         </div>

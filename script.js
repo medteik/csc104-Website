@@ -4,8 +4,6 @@
 // --------------------------------------------------------------------------
 // 1. CONFIGURATION, CONSTANTS & LOCAL STORAGE KEYS
 // --------------------------------------------------------------------------
-const SHOW_DEMO_ACCOUNTS = true;
-
 const STORAGE_KEYS = {
   USERS: 'ql_users',
   OFFICES: 'ql_offices',
@@ -1420,14 +1418,21 @@ const api = {
 // --------------------------------------------------------------------------
 // 7. ACTION LOCK HELPER & ROLE ACCESS GUARD
 // --------------------------------------------------------------------------
-async function withButtonLock(buttons, fn) {
+async function withButtonLock(buttons, fn, loadingText = null) {
   const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
   if (list.some(b => b.disabled)) return;
-  list.forEach(b => { b.disabled = true; });
+  const originalLabels = list.map(b => b.textContent);
+  list.forEach(b => {
+    b.disabled = true;
+    if (loadingText) b.textContent = loadingText;
+  });
   try {
     return await fn();
   } finally {
-    list.forEach(b => { b.disabled = false; });
+    list.forEach((b, idx) => {
+      b.disabled = false;
+      if (loadingText) b.textContent = originalLabels[idx];
+    });
   }
 }
 
@@ -1466,6 +1471,40 @@ function showScreen(screenId) {
   closeJoinQueueModal(true);
 }
 
+function resetPasswordFieldVisibility(inputId, toggleBtnId) {
+  const input = document.getElementById(inputId);
+  const btn = document.getElementById(toggleBtnId);
+  if (input) input.type = 'password';
+  if (btn) {
+    btn.textContent = 'Show';
+    btn.setAttribute('aria-label', 'Show password');
+  }
+}
+
+function updateSignupPasswordRules() {
+  const pwInput = document.getElementById('signup-password');
+  const confirmInput = document.getElementById('signup-confirm-password');
+  const lenRule = document.getElementById('rule-pw-length');
+  const matchRule = document.getElementById('rule-pw-match');
+  if (!pwInput || !confirmInput || !lenRule || !matchRule) return;
+
+  const pw = pwInput.value;
+  const confirm = confirmInput.value;
+
+  lenRule.classList.remove('password-rule--valid', 'password-rule--invalid');
+  matchRule.classList.remove('password-rule--valid', 'password-rule--invalid');
+
+  if (pw.length > 0) {
+    const lenValid = pw.length >= 8 && pw.length <= 72;
+    lenRule.classList.add(lenValid ? 'password-rule--valid' : 'password-rule--invalid');
+  }
+
+  if (confirm.length > 0) {
+    const matchValid = pw === confirm;
+    matchRule.classList.add(matchValid ? 'password-rule--valid' : 'password-rule--invalid');
+  }
+}
+
 function switchAuthTab(mode) {
   const signinTab = document.getElementById('tab-signin');
   const signupTab = document.getElementById('tab-signup');
@@ -1484,15 +1523,20 @@ function switchAuthTab(mode) {
   if (signinPanel) signinPanel.hidden = isSignup;
   if (signupPanel) signupPanel.hidden = !isSignup;
 
+  const loginPw = document.getElementById('login-password');
+  const signupPw = document.getElementById('signup-password');
+  const signupConfirmPw = document.getElementById('signup-confirm-password');
+  if (loginPw) loginPw.value = '';
+  if (signupPw) signupPw.value = '';
+  if (signupConfirmPw) signupConfirmPw.value = '';
+
+  resetPasswordFieldVisibility('login-password', 'toggle-password');
+  resetPasswordFieldVisibility('signup-password', 'toggle-signup-password');
+  resetPasswordFieldVisibility('signup-confirm-password', 'toggle-signup-confirm-password');
+  updateSignupPasswordRules();
+
   hideAuthError('login-error');
   hideAuthError('signup-error');
-}
-
-function applyDemoVisibility() {
-  const demoBox = document.getElementById('login-demo-hint');
-  if (demoBox) {
-    demoBox.hidden = !SHOW_DEMO_ACCOUNTS;
-  }
 }
 
 function setSidebarOverlay(show) {
@@ -1588,7 +1632,7 @@ async function handleLogin(e) {
   const rememberMe = rememberInput ? rememberInput.checked : false;
 
   if (!identifier || !password.trim()) {
-    showAuthError('login-error', 'Please enter both your Student ID / Username and password.');
+    showAuthError('login-error', 'Please enter both your University ID / Username and password.');
     return;
   }
 
@@ -1599,9 +1643,9 @@ async function handleLogin(e) {
       document.getElementById('login-form').reset();
       routeUserToDashboard(user);
     } catch (err) {
-      showAuthError('login-error', err.message || 'Invalid Student ID / Username or Password.');
+      showAuthError('login-error', err.message || 'Invalid University ID / Username or Password.');
     }
-  });
+  }, 'Signing in...');
 }
 
 async function handleSignup(e) {
@@ -1670,6 +1714,7 @@ async function handleSignup(e) {
 
       hideAuthError('signup-error');
       document.getElementById('signup-form').reset();
+      updateSignupPasswordRules();
       switchAuthTab('signin');
       const loginUserInput = document.getElementById('login-username');
       if (loginUserInput) loginUserInput.value = created.username;
@@ -1684,7 +1729,7 @@ async function handleSignup(e) {
     } catch (err) {
       showAuthError('signup-error', err.message || 'Unable to create student account.');
     }
-  });
+  }, 'Creating account...');
 }
 
 function handleLogout() {
@@ -1702,6 +1747,10 @@ function handleLogout() {
     cancelLabel: 'Stay Signed In',
     onConfirm: async () => {
       await api.logout();
+      const loginForm = document.getElementById('login-form');
+      const signupForm = document.getElementById('signup-form');
+      if (loginForm) loginForm.reset();
+      if (signupForm) signupForm.reset();
       showScreen('screen-login');
       switchAuthTab('signin');
       qlPopup.toast('info', 'You have signed out of QueueLess.');
@@ -2901,6 +2950,19 @@ function initEventListeners() {
   const signupForm = document.getElementById('signup-form');
   if (signupForm) signupForm.addEventListener('submit', handleSignup);
 
+  const forgotPasswordBtn = document.getElementById('btn-forgot-password');
+  if (forgotPasswordBtn) {
+    forgotPasswordBtn.addEventListener('click', () => {
+      qlPopup.alert('info', 'Password Reset',
+        'For account recovery or password resets, please contact the University IT Support Desk or your QueueLess System Administrator with your University / Staff ID.');
+    });
+  }
+
+  const signupPwInput = document.getElementById('signup-password');
+  const signupConfirmPwInput = document.getElementById('signup-confirm-password');
+  if (signupPwInput) signupPwInput.addEventListener('input', updateSignupPasswordRules);
+  if (signupConfirmPwInput) signupConfirmPwInput.addEventListener('input', updateSignupPasswordRules);
+
   // Password visibility toggles
   wirePasswordToggle('toggle-password', 'login-password');
   wirePasswordToggle('toggle-signup-password', 'signup-password');
@@ -3081,7 +3143,6 @@ function initEventListeners() {
 // --------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
   qlPopup.init();
-  applyDemoVisibility();
   initEventListeners();
 
   if (currentUser) {
