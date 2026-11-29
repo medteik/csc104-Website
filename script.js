@@ -4,6 +4,8 @@
 // --------------------------------------------------------------------------
 // 1. CONFIGURATION, CONSTANTS & LOCAL STORAGE KEYS
 // --------------------------------------------------------------------------
+const API_BASE_URL = 'http://localhost:8080/api';
+
 const STORAGE_KEYS = {
   USERS: 'ql_users',
   OFFICES: 'ql_offices',
@@ -861,39 +863,44 @@ function normalizeUserRecord(u) {
   }
   const rawStatus = (u.accountStatus || u.status || ACCOUNT_STATUS.ACTIVE).toUpperCase();
   const accountStatus = Object.values(ACCOUNT_STATUS).includes(rawStatus) ? rawStatus : ACCOUNT_STATUS.ACTIVE;
+  const resolvedId = u.userId != null ? u.userId : u.id;
   return {
-    id: u.id,
-    universityId: u.universityId || u.id,
-    username: (u.username || u.id || '').toLowerCase(),
+    id: resolvedId,
+    userId: u.userId != null ? Number(u.userId) : null,
+    universityId: u.universityId || String(resolvedId || ''),
+    username: (u.username || String(resolvedId || '')).toLowerCase(),
     password: u.password,
     firstName,
     lastName,
     email: (u.email || '').toLowerCase(),
     phoneNumber: u.phoneNumber || '',
     role: (u.role || 'STUDENT').toUpperCase(),
-    assignedOffice: u.assignedOffice || null,
+    assignedOffice: u.assignedOffice ?? null,
     accountStatus
   };
 }
 
 function normalizeOfficeRecord(o) {
   const prefixMap = { 'OFF-001': 'REG', 'OFF-002': 'CSH', 'OFF-003': 'CLN', 'OFF-004': 'ITO' };
+  const resolvedId = o.officeId != null ? o.officeId : o.id;
   let status = (o.status || OFFICE_STATUS.ACTIVE).toUpperCase();
   if (status === 'OPEN') status = OFFICE_STATUS.ACTIVE;
   if (!Object.values(OFFICE_STATUS).includes(status)) status = OFFICE_STATUS.ACTIVE;
-  let ticketPrefix = (o.ticketPrefix || o.prefix || prefixMap[o.id] || '').toUpperCase();
-  if (ticketPrefix.length === 1 && prefixMap[o.id]) {
-    ticketPrefix = prefixMap[o.id];
+  let ticketPrefix = (o.ticketPrefix || o.prefix || prefixMap[resolvedId] || '').toUpperCase();
+  if (ticketPrefix.length === 1 && prefixMap[resolvedId]) {
+    ticketPrefix = prefixMap[resolvedId];
   }
   return {
-    id: o.id,
+    id: resolvedId,
+    officeId: resolvedId,
     name: o.name,
-    desc: o.desc,
-    hours: o.hours,
+    desc: o.desc || '',
+    hours: o.hours || 'Schedule not set',
     location: o.location || 'Campus Building',
     avgDuration: Number(o.avgDuration) || 10,
     status,
-    ticketPrefix: ticketPrefix || 'TKT'
+    ticketPrefix: ticketPrefix || 'TKT',
+    waitingCount: o.waitingCount != null ? Number(o.waitingCount) : null
   };
 }
 
@@ -906,8 +913,13 @@ function normalizeTicketRecord(t) {
       break;
     }
   }
+  const resolvedId = t.ticketId != null ? t.ticketId : t.id;
   return {
     ...t,
+    id: resolvedId,
+    ticketId: resolvedId,
+    studentId: t.studentId || (t.studentUserId != null ? String(t.studentUserId) : ''),
+    serviceType: t.serviceType || 'General Service',
     ticketNumber,
     remarks: t.remarks || ''
   };
@@ -923,9 +935,15 @@ function sanitizeSessionUser(user) {
 function loadSessionUser() {
   try {
     const sessionRaw = sessionStorage.getItem(STORAGE_KEYS.SESSION);
-    if (sessionRaw) return sanitizeSessionUser(JSON.parse(sessionRaw));
+    if (sessionRaw) {
+      const parsed = sanitizeSessionUser(JSON.parse(sessionRaw));
+      if (parsed && parsed.userId) return parsed;
+    }
     const localRaw = localStorage.getItem(STORAGE_KEYS.SESSION);
-    if (localRaw) return sanitizeSessionUser(JSON.parse(localRaw));
+    if (localRaw) {
+      const parsed = sanitizeSessionUser(JSON.parse(localRaw));
+      if (parsed && parsed.userId) return parsed;
+    }
   } catch (e) {
     console.error('Error loading session:', e);
   }
@@ -999,20 +1017,28 @@ function getOfficeCalledTicket(officeId) {
 function getStudentActiveTicketFromCache(officeId = null) {
   if (!currentUser) return null;
   return tickets.find(t => {
-    const isStudent = t.studentId === currentUser.id || t.studentId === currentUser.universityId;
+    const isStudent = t.studentUserId === currentUser.userId ||
+      t.studentId === currentUser.id ||
+      t.studentId === currentUser.universityId;
     const isActive = t.status === TICKET_STATUS.WAITING || t.status === TICKET_STATUS.CALLED;
-    return officeId ? isStudent && isActive && t.officeId === officeId : isStudent && isActive;
+    return officeId ? isStudent && isActive && Number(t.officeId) === Number(officeId) : isStudent && isActive;
   }) || null;
 }
 
 function getStudentQueueMetrics(ticket) {
   if (!ticket) return { peopleAhead: 0, position: 0, estimatedWaitMinutes: 0 };
-  const office = offices.find(o => o.id === ticket.officeId);
-  const avgDuration = office ? office.avgDuration : 10;
-
   if (ticket.status === TICKET_STATUS.CALLED) {
     return { peopleAhead: 0, position: 1, estimatedWaitMinutes: 0 };
   }
+  if (ticket.peopleAhead != null && ticket.position != null && ticket.estimatedWaitMinutes != null) {
+    return {
+      peopleAhead: Number(ticket.peopleAhead),
+      position: Number(ticket.position),
+      estimatedWaitMinutes: Number(ticket.estimatedWaitMinutes)
+    };
+  }
+  const office = offices.find(o => o.id === ticket.officeId);
+  const avgDuration = office ? office.avgDuration : 10;
 
   const targetSeq = getTicketSequence(ticket);
   const aheadCount = tickets.filter(t =>
@@ -1042,376 +1068,275 @@ function pushMockNotification({ userId, title, body, type }) {
 }
 
 // --------------------------------------------------------------------------
-// 6. ISOLATED MOCK API LAYER
-// All state reads/writes return Promises so fetch("http://localhost:8080/api/...")
-// can swap into this layer cleanly without rewriting UI rendering.
+// 6. BACKEND HTTP API LAYER (http://localhost:8080/api)
 // --------------------------------------------------------------------------
+async function requestJson(path, options = {}) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+      signal: controller.signal
+    });
+  } catch (networkErr) {
+    if (networkErr && networkErr.name === 'AbortError') {
+      throw new Error('Request timed out. Make sure ApiServer is running and responding on http://localhost:8080.');
+    }
+    throw new Error('Cannot reach QueueLess backend at http://localhost:8080. Make sure ApiServer is running.');
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  const text = await res.text();
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `Request failed (${res.status}).`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+const serviceTypeMemory = {};
+
 const api = {
   async login({ identifier, password, rememberMe }) {
-    const idLower = String(identifier ?? '').trim().toLowerCase();
-    const found = users.find(u =>
-      (u.username.toLowerCase() === idLower || (u.universityId && u.universityId.toLowerCase() === idLower)) &&
-      u.password === password
-    );
-
-    if (!found) {
-      throw new Error('Invalid Student ID / Username or Password.');
-    }
-    if (found.accountStatus === ACCOUNT_STATUS.INACTIVE) {
-      throw new Error('This account is currently deactivated. Please contact an administrator.');
-    }
-    if (found.accountStatus === ACCOUNT_STATUS.SUSPENDED) {
-      throw new Error('This account has been suspended. Please contact an administrator.');
-    }
-
-    const safeUser = sanitizeSessionUser(found);
+    const user = await requestJson('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password })
+    });
+    const safeUser = sanitizeSessionUser(user);
     currentUser = safeUser;
     saveSessionUser(safeUser, Boolean(rememberMe));
     return safeUser;
   },
 
   async registerStudent({ universityId, username, firstName, lastName, email, phoneNumber, password }) {
-    const dupId = users.find(u =>
-      (u.universityId && u.universityId.toLowerCase() === universityId.toLowerCase()) ||
-      u.id.toLowerCase() === universityId.toLowerCase()
-    );
-    if (dupId) {
-      throw new Error('An account with this University / Student ID already exists.');
-    }
-
-    const dupUsername = users.find(u => u.username.toLowerCase() === username.toLowerCase());
-    if (dupUsername) {
-      throw new Error('This username is already taken.');
-    }
-
-    const dupEmail = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (dupEmail) {
-      throw new Error('An account with this email address already exists.');
-    }
-
-    // Public Sign-Up always enforces role = 'STUDENT' and accountStatus = 'ACTIVE'
-    const newUser = {
-      id: universityId,
-      universityId,
-      username: username.toLowerCase(),
-      password,
-      firstName,
-      lastName,
-      email: email.toLowerCase(),
-      phoneNumber: phoneNumber || '',
-      role: 'STUDENT',
-      assignedOffice: null,
-      accountStatus: ACCOUNT_STATUS.ACTIVE
-    };
-
-    users.push(newUser);
-    persistMockStore();
-    return sanitizeSessionUser(newUser);
+    const created = await requestJson('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ universityId, username, firstName, lastName, email, phoneNumber, password })
+    });
+    return sanitizeSessionUser(created);
   },
 
   async logout() {
     currentUser = null;
+    tickets = [];
+    notifications = [];
     clearSessionUser();
   },
 
   async getOffices() {
-    return offices.map(o => ({ ...o }));
+    const list = await requestJson('/offices');
+    return (list || []).map(normalizeOfficeRecord);
+  },
+
+  async getActiveTickets() {
+    if (!currentUser || !currentUser.userId) return [];
+    const list = await requestJson(`/tickets/active?studentId=${encodeURIComponent(currentUser.userId)}`);
+    return (list || []).map(t => {
+      const norm = normalizeTicketRecord(t);
+      if (serviceTypeMemory[norm.ticketId]) {
+        norm.serviceType = serviceTypeMemory[norm.ticketId];
+      }
+      return norm;
+    });
   },
 
   async getActiveTicket() {
-    return getStudentActiveTicketFromCache();
+    const list = await api.getActiveTickets();
+    return list[0] || null;
   },
 
   async getStudentHistory() {
-    if (!currentUser) return [];
-    return tickets
-      .filter(t =>
-        (t.studentId === currentUser.id || t.studentId === currentUser.universityId) &&
-        (t.status === TICKET_STATUS.COMPLETED || t.status === TICKET_STATUS.CANCELLED)
-      )
-      .sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
+    if (!currentUser || !currentUser.userId) return [];
+    const list = await requestJson(`/tickets/history?studentId=${encodeURIComponent(currentUser.userId)}`);
+    return (list || []).map(t => {
+      const norm = normalizeTicketRecord(t);
+      if (serviceTypeMemory[norm.ticketId]) {
+        norm.serviceType = serviceTypeMemory[norm.ticketId];
+      }
+      return norm;
+    });
   },
 
   async joinQueue({ officeId, serviceType }) {
     if (!currentUser || currentUser.role !== 'STUDENT') {
       throw new Error('Only signed-in students can join a queue.');
     }
-    const office = offices.find(o => o.id === officeId);
-    if (!office) {
-      throw new Error('Selected office was not found.');
-    }
-    if (office.status !== OFFICE_STATUS.ACTIVE) {
-      throw new Error(`${office.name} is currently ${office.status.toLowerCase()} and not accepting queue requests.`);
-    }
-    if (getStudentActiveTicketFromCache(office.id)) {
-      throw new Error(`You already have an active ticket for ${office.name}.`);
-    }
-
-    if (!counters[office.id]) counters[office.id] = 0;
-    counters[office.id]++;
-    const prefix = office.ticketPrefix || 'TKT';
-    const ticketNumber = `${prefix}-${String(counters[office.id]).padStart(3, '0')}`;
-    const fullName = getUserFullName(currentUser);
-
-    const newTicket = {
-      id: `TKT-${Date.now()}`,
-      ticketNumber,
-      studentId: currentUser.universityId || currentUser.id,
-      studentName: fullName,
-      officeId: office.id,
-      officeName: office.name,
-      serviceType: serviceType || 'General Service',
-      status: TICKET_STATUS.WAITING,
-      remarks: '',
-      issuedAt: new Date().toISOString(),
-      completedAt: null
-    };
-
-    tickets.push(newTicket);
-    pushMockNotification({
-      userId: currentUser.id,
-      title: 'Successfully Joined a Queue',
-      body: `You have joined the queue at ${office.name}. Your ticket number is ${ticketNumber}.`,
-      type: 'success'
+    const created = await requestJson('/queue/join', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentId: currentUser.userId,
+        officeId,
+        serviceType: serviceType || 'General Service'
+      })
     });
-    persistMockStore();
-    return newTicket;
+    const norm = normalizeTicketRecord(created);
+    if (serviceType) {
+      serviceTypeMemory[norm.ticketId] = serviceType;
+      norm.serviceType = serviceType;
+    }
+    return norm;
   },
 
   async getNotifications() {
-    if (!currentUser) return [];
-    return notifications
-      .filter(n => n.userId === currentUser.id)
-      .sort((a, b) => new Date(b.time) - new Date(a.time));
+    if (!currentUser || !currentUser.userId) return [];
+    return await requestJson(`/notifications?userId=${encodeURIComponent(currentUser.userId)}`);
   },
 
   async markAllNotificationsRead() {
-    if (!currentUser) return;
-    notifications.forEach(n => {
-      if (n.userId === currentUser.id) n.read = true;
+    if (!currentUser || !currentUser.userId) return;
+    await requestJson('/notifications/mark-read', {
+      method: 'POST',
+      body: JSON.stringify({ userId: currentUser.userId })
     });
-    persistMockStore();
   },
 
   async getStaffQueue(officeId) {
-    const called = getOfficeCalledTicket(officeId);
-    const waiting = getOfficeWaitingTickets(officeId);
-    return { called, waiting };
+    const data = await requestJson(`/staff/queue?officeId=${encodeURIComponent(officeId)}`);
+    return {
+      called: data.called ? normalizeTicketRecord(data.called) : null,
+      waiting: (data.waiting || []).map(normalizeTicketRecord),
+      history: (data.history || []).map(normalizeTicketRecord)
+    };
   },
 
   async callNext(officeId) {
     if (!currentUser || currentUser.role !== 'STAFF') {
       throw new Error('Unauthorized action.');
     }
-    const currentCalled = getOfficeCalledTicket(officeId);
-    if (currentCalled) {
-      const err = new Error(`Ticket ${currentCalled.ticketNumber} is currently being served. Please complete or cancel it before calling the next student.`);
-      err.code = 'ALREADY_CALLED';
-      err.activeTicket = currentCalled;
+    try {
+      const data = await requestJson('/queue/call-next', {
+        method: 'POST',
+        body: JSON.stringify({ staffId: currentUser.userId, officeId })
+      });
+      if (!data || !data.ticket) {
+        const err = new Error((data && data.message) || 'There are no students currently waiting in the queue.');
+        err.code = 'QUEUE_EMPTY';
+        throw err;
+      }
+      return normalizeTicketRecord(data.ticket);
+    } catch (err) {
+      if (err.status === 409) {
+        err.code = 'ALREADY_CALLED';
+      }
       throw err;
     }
-
-    const waiting = getOfficeWaitingTickets(officeId);
-    if (waiting.length === 0) {
-      const err = new Error('There are no students currently waiting in the queue.');
-      err.code = 'QUEUE_EMPTY';
-      throw err;
-    }
-
-    const nextTicket = waiting[0];
-    nextTicket.status = TICKET_STATUS.CALLED;
-
-    pushMockNotification({
-      userId: nextTicket.studentId,
-      title: 'Your Ticket Has Been Called!',
-      body: `Ticket ${nextTicket.ticketNumber} has been called. Please proceed to the service counter immediately.`,
-      type: 'alert'
-    });
-
-    persistMockStore();
-    return nextTicket;
   },
 
   async completeTicket(officeId) {
     if (!currentUser || currentUser.role !== 'STAFF') {
       throw new Error('Unauthorized action.');
     }
-    const called = getOfficeCalledTicket(officeId);
-    if (!called) {
-      const err = new Error('There is no ticket currently being called. Use "Call Next Ticket" to serve the next student in queue.');
-      err.code = 'NONE_CALLED';
-      throw err;
-    }
-
-    called.status = TICKET_STATUS.COMPLETED;
-    called.completedAt = new Date().toISOString();
-
-    pushMockNotification({
-      userId: called.studentId,
-      title: 'Ticket Completed',
-      body: `Your ticket ${called.ticketNumber} at ${called.officeName} was completed. Thank you!`,
-      type: 'success'
+    await requestJson('/tickets/complete', {
+      method: 'POST',
+      body: JSON.stringify({ staffId: currentUser.userId, officeId })
     });
-
-    persistMockStore();
-    return called;
+    return { ok: true };
   },
 
   async cancelTicket({ ticketId, remarks = '' }) {
-    if (!currentUser) throw new Error('Not signed in.');
-    const ticket = tickets.find(t => t.id === ticketId);
-    if (!ticket) throw new Error('Ticket not found.');
-
-    const isCancellable = ticket.status === TICKET_STATUS.WAITING || ticket.status === TICKET_STATUS.CALLED;
-    if (!isCancellable) {
-      throw new Error('Only WAITING or CALLED tickets can be cancelled.');
-    }
-
-    const isStudentOwner = currentUser.role === 'STUDENT' &&
-      (ticket.studentId === currentUser.id || ticket.studentId === currentUser.universityId);
-    const isStaffForOffice = currentUser.role === 'STAFF' && ticket.officeId === currentUser.assignedOffice;
-    const isAdmin = currentUser.role === 'ADMIN';
-
-    if (!isStudentOwner && !isStaffForOffice && !isAdmin) {
-      throw new Error('You do not have permission to cancel this ticket.');
-    }
-
-    ticket.status = TICKET_STATUS.CANCELLED;
-    ticket.remarks = remarks;
-    ticket.completedAt = new Date().toISOString();
-
-    const remarkSuffix = remarks ? ` Reason: ${remarks}` : '';
-    pushMockNotification({
-      userId: ticket.studentId,
-      title: isStudentOwner ? 'Ticket Cancelled' : 'Ticket Cancelled by Staff',
-      body: isStudentOwner
-        ? `Your ticket ${ticket.ticketNumber} at ${ticket.officeName} was cancelled.${remarkSuffix}`
-        : `Your ticket ${ticket.ticketNumber} at ${ticket.officeName} was cancelled by office staff.${remarkSuffix}`,
-      type: 'danger'
+    if (!currentUser || !currentUser.userId) throw new Error('Not signed in.');
+    await requestJson('/tickets/cancel', {
+      method: 'POST',
+      body: JSON.stringify({
+        ticketId,
+        userId: currentUser.userId,
+        remarks: remarks || ''
+      })
     });
+    return { ok: true };
+  },
 
-    persistMockStore();
-    return ticket;
+  async getAdminUsers() {
+    const list = await requestJson('/admin/users');
+    return (list || []).map(normalizeUserRecord);
   },
 
   async toggleOfficeStatus(officeId) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
     }
-    const office = offices.find(o => o.id === officeId);
-    if (!office) throw new Error('Office not found.');
-    const cycle = {
-      [OFFICE_STATUS.ACTIVE]: OFFICE_STATUS.CLOSED,
-      [OFFICE_STATUS.CLOSED]: OFFICE_STATUS.UNAVAILABLE,
-      [OFFICE_STATUS.UNAVAILABLE]: OFFICE_STATUS.ACTIVE
-    };
-    office.status = cycle[office.status] || OFFICE_STATUS.ACTIVE;
-    persistMockStore();
-    return office;
+    return await requestJson('/admin/offices/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ officeId: Number(officeId) })
+    });
   },
 
   async createOffice({ name, ticketPrefix, desc, hours, avgDuration, status }) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
     }
-    const nextNum = offices.reduce((max, o) => {
-      const m = String(o.id).match(/(\d+)$/);
-      return m ? Math.max(max, parseInt(m[1], 10)) : max;
-    }, 0) + 1;
-    const newId = `OFF-${String(nextNum).padStart(3, '0')}`;
-
-    const office = {
-      id: newId,
-      name,
-      desc,
-      hours,
-      location: 'Campus Building',
-      avgDuration,
-      status,
-      ticketPrefix
-    };
-
-    offices.push(office);
-    counters[newId] = 0;
-    persistMockStore();
-    return office;
+    return await requestJson('/admin/offices', {
+      method: 'POST',
+      body: JSON.stringify({ name, ticketPrefix, desc, avgDuration, status })
+    });
   },
 
   async deleteOffice(officeId) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
     }
-    const office = offices.find(o => o.id === officeId);
-    if (!office) throw new Error('Office not found.');
-
+    const targetId = Number(officeId);
+    // Check for active tickets client-side first for a better error message.
     const activeTickets = tickets.filter(t =>
-      t.officeId === officeId &&
+      Number(t.officeId) === targetId &&
       (t.status === TICKET_STATUS.WAITING || t.status === TICKET_STATUS.CALLED)
     );
     if (activeTickets.length > 0) {
-      const err = new Error(`${office.name} still has active tickets in its queue and cannot be deleted until all active tickets are completed or cancelled.`);
+      const office = offices.find(o => Number(o.id) === targetId || Number(o.officeId) === targetId);
+      const name = office ? office.name : 'This office';
+      const err = new Error(`${name} still has active tickets in its queue and cannot be deleted until all active tickets are completed or cancelled.`);
       err.code = 'HAS_ACTIVE_TICKETS';
       err.activeCount = activeTickets.length;
       throw err;
     }
-
-    offices = offices.filter(o => o.id !== officeId);
-    persistMockStore();
-    return office;
+    return await requestJson('/admin/offices/delete', {
+      method: 'POST',
+      body: JSON.stringify({ officeId: targetId })
+    });
   },
 
   async toggleUserStatus(userId) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
     }
-    const user = users.find(u => u.id === userId);
-    if (!user) throw new Error('User not found.');
-    if (user.id === currentUser.id) {
+    const targetId = Number(userId);
+    if (targetId === Number(currentUser.userId || currentUser.id)) {
       throw new Error('You cannot deactivate your own administrator account while you are signed in.');
     }
-
-    user.accountStatus = user.accountStatus === ACCOUNT_STATUS.ACTIVE
-      ? ACCOUNT_STATUS.INACTIVE
-      : ACCOUNT_STATUS.ACTIVE;
-    persistMockStore();
-    return sanitizeSessionUser(user);
+    const updated = await requestJson('/admin/users/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ userId: targetId, requesterId: currentUser.userId })
+    });
+    return sanitizeSessionUser(updated);
   },
 
   async createUser({ universityId, username, firstName, lastName, email, phoneNumber, password, role, assignedOffice }) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
     }
-    if (users.find(u => u.id.toLowerCase() === universityId.toLowerCase() || (u.universityId && u.universityId.toLowerCase() === universityId.toLowerCase()))) {
-      throw new Error('A user with this University / Staff ID already exists.');
-    }
-    if (users.find(u => u.username.toLowerCase() === username.toLowerCase())) {
-      throw new Error('A user with this username already exists.');
-    }
-    if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
-      throw new Error('A user with this email address already exists.');
-    }
-
-    const newUser = {
-      id: universityId,
-      universityId,
-      username: username.toLowerCase(),
-      password, // Dev-only mock credential
-      firstName,
-      lastName,
-      email: email.toLowerCase(),
-      phoneNumber: phoneNumber || '',
-      role,
-      assignedOffice: role === 'STAFF' ? (assignedOffice || (offices[0] && offices[0].id) || 'OFF-001') : (role === 'ADMIN' ? 'ALL' : null),
-      accountStatus: ACCOUNT_STATUS.ACTIVE
-    };
-
-    users.push(newUser);
-    persistMockStore();
-    return sanitizeSessionUser(newUser);
+    const created = await requestJson('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify({ universityId, username, firstName, lastName, email, phoneNumber, password, role, assignedOffice: String(assignedOffice || '') })
+    });
+    return sanitizeSessionUser(created);
   },
 
   async getAllTransactions() {
-    return [...tickets].sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
+    const list = await requestJson('/admin/transactions');
+    return (list || []).map(normalizeTicketRecord);
   }
 };
 
@@ -1806,7 +1731,25 @@ function setupStudentDashboard(user) {
   if (profEmail) profEmail.textContent = user.email;
   if (profPhone) profPhone.textContent = user.phoneNumber || '—';
 
-  renderStudentViews();
+  refreshStudentData();
+}
+
+async function refreshStudentData() {
+  if (!currentUser || currentUser.role !== 'STUDENT') return;
+  try {
+    const [freshOffices, activeList, historyList, notifList] = await Promise.all([
+      api.getOffices(),
+      api.getActiveTickets(),
+      api.getStudentHistory(),
+      api.getNotifications()
+    ]);
+    offices = freshOffices;
+    tickets = [...activeList, ...historyList];
+    notifications = notifList;
+    renderStudentViews();
+  } catch (err) {
+    qlPopup.toast('error', err.message || 'Failed to load data from server.');
+  }
 }
 
 function renderStudentViews() {
@@ -1824,7 +1767,7 @@ function renderStudentOverviewStats() {
   const activeOffices = offices.filter(o => o.status === OFFICE_STATUS.ACTIVE).length;
   const activeTicket = getStudentActiveTicketFromCache();
   const completedCount = tickets.filter(t =>
-    (t.studentId === currentUser.id || t.studentId === currentUser.universityId) &&
+    (t.studentUserId === currentUser.userId || t.studentId === currentUser.id || t.studentId === currentUser.universityId) &&
     t.status === TICKET_STATUS.COMPLETED
   ).length;
 
@@ -1881,7 +1824,9 @@ function renderStudentOffices() {
   if (!grid) return;
 
   grid.innerHTML = offices.map(office => {
-    const waitingCount = getOfficeWaitingTickets(office.id).length;
+    const waitingCount = office.waitingCount != null
+      ? office.waitingCount
+      : getOfficeWaitingTickets(office.id).length;
     const isActive = office.status === OFFICE_STATUS.ACTIVE;
     const activeForOffice = getStudentActiveTicketFromCache(office.id);
     const statusLabel = formatOfficeStatusLabel(office.status);
@@ -1961,7 +1906,9 @@ function openJoinQueueModal(officeId, officeName) {
     if (modal) modal.classList.remove('modal-overlay--closing');
   }
 
-  const waitingCount = getOfficeWaitingTickets(office.id).length;
+  const waitingCount = office.waitingCount != null
+    ? office.waitingCount
+    : getOfficeWaitingTickets(office.id).length;
 
   if (nameEl) nameEl.textContent = office.name || officeName;
   if (hoursEl) hoursEl.textContent = office.hours || '8:00 AM – 5:00 PM';
@@ -2066,7 +2013,7 @@ async function handleConfirmJoinQueue() {
         serviceType: serviceCheck.value
       });
       closeJoinQueueModal();
-      renderStudentViews();
+      await refreshStudentData();
       navigateToSection('student', 'section-student-active-ticket');
       qlPopup.toast('success', `Ticket ${newTicket.ticketNumber} issued for ${office.name}.`);
     } catch (err) {
@@ -2114,11 +2061,12 @@ function renderStudentActiveTicket() {
 
   const metrics = getStudentQueueMetrics(active);
   const currentlyCalled = getOfficeCalledTicket(active.officeId);
+  const nowServingText = active.nowServing || (currentlyCalled ? currentlyCalled.ticketNumber : 'None');
 
   if (posEl) posEl.textContent = active.status === TICKET_STATUS.CALLED ? 'Your turn!' : `Position ${metrics.position} in queue`;
   if (aheadEl) aheadEl.textContent = `${metrics.peopleAhead} student${metrics.peopleAhead === 1 ? '' : 's'} ahead`;
-  if (waitEl) waitEl.textContent = active.status === TICKET_STATUS.CALLED ? 'Proceed to counter immediately' : `Approximately ${metrics.estimatedWaitMinutes} minutes`;
-  if (servingEl) servingEl.textContent = currentlyCalled ? currentlyCalled.ticketNumber : 'None';
+  if (waitEl) waitEl.textContent = active.status === TICKET_STATUS.CALLED ? 'Proceed to Counter immediately' : `Approximately ${metrics.estimatedWaitMinutes} minutes`;
+  if (servingEl) servingEl.textContent = nowServingText;
 
   const cancelBtn = document.getElementById('btn-cancel-active-ticket');
   if (cancelBtn) {
@@ -2157,7 +2105,7 @@ function handleStudentCancelTicket(ticketId) {
     onConfirm: async (remarks) => {
       await withButtonLock(cancelBtn, async () => {
         await api.cancelTicket({ ticketId: ticket.id, remarks });
-        renderStudentViews();
+        await refreshStudentData();
         qlPopup.toast('info', `Ticket ${ticket.ticketNumber} has been cancelled.`);
       });
     }
@@ -2172,7 +2120,7 @@ function renderStudentHistory() {
 
   const history = tickets
     .filter(t =>
-      (t.studentId === currentUser.id || t.studentId === currentUser.universityId) &&
+      (t.studentUserId === currentUser.userId || t.studentId === currentUser.id || t.studentId === currentUser.universityId) &&
       (t.status === TICKET_STATUS.COMPLETED || t.status === TICKET_STATUS.CANCELLED)
     )
     .sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
@@ -2204,7 +2152,7 @@ function renderStudentNotifications() {
   if (!list) return;
 
   const userNotifs = notifications
-    .filter(n => n.userId === currentUser.id || n.userId === currentUser.universityId)
+    .filter(n => n.userId === currentUser.userId || n.userId === currentUser.id || n.userId === currentUser.universityId)
     .sort((a, b) => new Date(b.time) - new Date(a.time));
 
   const unreadCount = userNotifs.filter(n => !n.read).length;
@@ -2236,7 +2184,7 @@ function renderStudentNotifications() {
 async function handleMarkAllNotificationsRead() {
   if (!guardRoleAccess('student')) return;
   await api.markAllNotificationsRead();
-  renderStudentNotifications();
+  await refreshStudentData();
 }
 
 // --------------------------------------------------------------------------
@@ -2246,17 +2194,36 @@ function setupStaffDashboard(user) {
   const fullName = getUserFullName(user);
   const nameEl = document.getElementById('staff-display-name');
   const welcomeName = document.getElementById('staff-welcome-name');
-  const welcomeOffice = document.getElementById('staff-welcome-office');
-  const headerOffice = document.getElementById('staff-header-office');
-
-  const office = offices.find(o => o.id === user.assignedOffice) || offices[0];
 
   if (nameEl) nameEl.textContent = fullName;
   if (welcomeName) welcomeName.textContent = fullName;
-  if (welcomeOffice && office) welcomeOffice.textContent = office.name;
-  if (headerOffice && office) headerOffice.textContent = office.name;
 
-  renderStaffViews(office);
+  refreshStaffData();
+}
+
+async function refreshStaffData() {
+  if (!currentUser || currentUser.role !== 'STAFF') return;
+  try {
+    const freshOffices = await api.getOffices();
+    offices = freshOffices;
+    const currentOffice = offices.find(o => Number(o.id) === Number(currentUser.assignedOffice)) || offices[0];
+    if (!currentOffice) return;
+
+    const welcomeOffice = document.getElementById('staff-welcome-office');
+    const headerOffice = document.getElementById('staff-header-office');
+    if (welcomeOffice) welcomeOffice.textContent = currentOffice.name;
+    if (headerOffice) headerOffice.textContent = currentOffice.name;
+
+    const q = await api.getStaffQueue(currentOffice.id);
+    const list = [];
+    if (q.called) list.push(q.called);
+    list.push(...q.waiting, ...q.history);
+    tickets = list;
+
+    renderStaffViews(currentOffice);
+  } catch (err) {
+    qlPopup.toast('error', err.message || 'Failed to load staff queue.');
+  }
 }
 
 function renderStaffViews(office) {
@@ -2380,17 +2347,11 @@ async function handleStaffCallNext(officeId) {
   await withButtonLock(buttons, async () => {
     try {
       const nextTicket = await api.callNext(officeId);
-      renderStaffViews();
+      await refreshStaffData();
       qlPopup.toast('success', `Ticket ${nextTicket.ticketNumber} has been called.`);
     } catch (err) {
-      if (err.code === 'ALREADY_CALLED' && err.activeTicket) {
-        qlPopup.alert('warning', 'Ticket Already Being Served',
-          err.message,
-          [
-            { label: 'Active Ticket', value: err.activeTicket.ticketNumber },
-            { label: 'Student ID',    value: err.activeTicket.studentId },
-            { label: 'Status',        value: err.activeTicket.status }
-          ]);
+      if (err.code === 'ALREADY_CALLED') {
+        qlPopup.alert('warning', 'Ticket Already Being Served', err.message);
       } else {
         qlPopup.alert('info', 'Queue is Empty', err.message);
       }
@@ -2407,9 +2368,9 @@ async function handleStaffCompleteTicket(officeId) {
 
   await withButtonLock(buttons, async () => {
     try {
-      const called = await api.completeTicket(officeId);
-      renderStaffViews();
-      qlPopup.toast('success', `Ticket ${called.ticketNumber} marked as completed.`);
+      await api.completeTicket(officeId);
+      await refreshStaffData();
+      qlPopup.toast('success', 'Ticket marked as completed.');
     } catch (err) {
       qlPopup.alert('info', 'No Active Ticket', err.message);
     }
@@ -2450,7 +2411,7 @@ function promptStaffCancelTicket(ticketId) {
     onConfirm: async (remarks) => {
       await withButtonLock(buttons, async () => {
         await api.cancelTicket({ ticketId: ticket.id, remarks });
-        renderStaffViews();
+        await refreshStaffData();
         qlPopup.toast('info', `Ticket ${ticket.ticketNumber} has been cancelled.`);
       });
     }
@@ -2474,7 +2435,24 @@ function handleStaffSkipTicket(officeId) {
 function setupAdminDashboard(user) {
   const nameEl = document.getElementById('admin-display-name');
   if (nameEl) nameEl.textContent = getUserFullName(user);
-  renderAdminViews();
+  refreshAdminData();
+}
+
+async function refreshAdminData() {
+  if (!currentUser || currentUser.role !== 'ADMIN') return;
+  try {
+    const [freshUsers, freshOffices, freshTx] = await Promise.all([
+      api.getAdminUsers(),
+      api.getOffices(),
+      api.getAllTransactions()
+    ]);
+    users = freshUsers;
+    offices = freshOffices;
+    tickets = freshTx;
+    renderAdminViews();
+  } catch (err) {
+    qlPopup.toast('error', err.message || 'Failed to load admin data from server.');
+  }
 }
 
 function renderAdminViews() {
@@ -2508,8 +2486,8 @@ function renderAdminOfficeSummaryTable() {
   if (!tbody) return;
 
   tbody.innerHTML = offices.map(o => {
-    const waiting = tickets.filter(t => t.officeId === o.id && t.status === TICKET_STATUS.WAITING).length;
-    const completed = tickets.filter(t => t.officeId === o.id && t.status === TICKET_STATUS.COMPLETED).length;
+    const waiting = tickets.filter(t => Number(t.officeId) === Number(o.id) && t.status === TICKET_STATUS.WAITING).length;
+    const completed = tickets.filter(t => Number(t.officeId) === Number(o.id) && t.status === TICKET_STATUS.COMPLETED).length;
     const label = formatOfficeStatusLabel(o.status);
 
     return `
@@ -2583,17 +2561,22 @@ function renderAdminOfficeTable() {
 
 async function toggleOfficeStatus(officeId) {
   if (!guardRoleAccess('admin')) return;
-  const office = await api.toggleOfficeStatus(officeId);
-  renderAdminViews();
-  qlPopup.toast('info', `${office.name} status set to ${formatOfficeStatusLabel(office.status)}.`);
+  try {
+    const office = await api.toggleOfficeStatus(officeId);
+    await refreshAdminData();
+    qlPopup.toast('info', `${office.name} status set to ${formatOfficeStatusLabel(office.status)}.`);
+  } catch (err) {
+    qlPopup.alert('warning', 'Unable to Update Office', err.message || 'Could not update office status.');
+  }
 }
 
 function deleteOffice(officeId) {
   if (!guardRoleAccess('admin')) return;
-  const office = offices.find(o => o.id === officeId);
+  const targetId = Number(officeId);
+  const office = offices.find(o => Number(o.id) === targetId);
   if (!office) return;
 
-  const activeTickets = tickets.filter(t => t.officeId === officeId && (t.status === TICKET_STATUS.WAITING || t.status === TICKET_STATUS.CALLED));
+  const activeTickets = tickets.filter(t => Number(t.officeId) === targetId && (t.status === TICKET_STATUS.WAITING || t.status === TICKET_STATUS.CALLED));
   if (activeTickets.length > 0) {
     qlPopup.alert('warning', 'Cannot Delete Office',
       `${office.name} still has active tickets in its queue and cannot be deleted until all active tickets are completed or cancelled.`,
@@ -2617,8 +2600,8 @@ function deleteOffice(officeId) {
     confirmLabel: 'Yes, Delete Office',
     cancelLabel:  'Keep Office',
     onConfirm: async () => {
-      await api.deleteOffice(officeId);
-      renderAdminViews();
+      await api.deleteOffice(targetId);
+      await refreshAdminData();
       qlPopup.toast('info', `Office "${office.name}" has been deleted.`);
     }
   });
@@ -2666,18 +2649,22 @@ async function handleAddOffice(e) {
   }
 
   await withButtonLock(submitBtn, async () => {
-    const created = await api.createOffice({
-      name: nameCheck.value,
-      ticketPrefix: prefixCheck.value,
-      desc: descCheck.value,
-      hours: hoursCheck.value,
-      avgDuration: avg,
-      status
-    });
-    document.getElementById('add-office-form').reset();
-    document.getElementById('add-office-form-container').hidden = true;
-    renderAdminViews();
-    qlPopup.toast('success', `Office "${created.name}" (${created.ticketPrefix}) has been added.`);
+    try {
+      const created = await api.createOffice({
+        name: nameCheck.value,
+        ticketPrefix: prefixCheck.value,
+        desc: descCheck.value,
+        hours: hoursCheck.value,
+        avgDuration: avg,
+        status
+      });
+      document.getElementById('add-office-form').reset();
+      document.getElementById('add-office-form-container').hidden = true;
+      await refreshAdminData();
+      qlPopup.toast('success', `Office "${created.name}" (${created.ticketPrefix}) has been added.`);
+    } catch (err) {
+      qlPopup.alert('warning', 'Unable to Add Office', err.message || 'Could not create office.');
+    }
   });
 }
 
@@ -2718,9 +2705,10 @@ function renderAdminUserTable() {
 
 function toggleUserStatus(userId) {
   if (!guardRoleAccess('admin')) return;
-  const user = users.find(u => u.id === userId);
+  const targetId = Number(userId);
+  const user = users.find(u => Number(u.id) === targetId);
   if (!user) return;
-  if (user.id === currentUser.id) {
+  if (Number(user.id) === Number(currentUser.userId || currentUser.id)) {
     qlPopup.alert('warning', 'Action Not Permitted',
       'You cannot deactivate your own administrator account while you are signed in.');
     return;
@@ -2744,8 +2732,8 @@ function toggleUserStatus(userId) {
     confirmLabel: isDeactivating ? 'Yes, Deactivate' : 'Yes, Activate',
     cancelLabel: 'Cancel',
     onConfirm: async () => {
-      const updated = await api.toggleUserStatus(userId);
-      renderAdminUserTable();
+      const updated = await api.toggleUserStatus(targetId);
+      await refreshAdminData();
       qlPopup.toast('success', `${getUserFullName(updated)} is now ${updated.accountStatus}.`);
     }
   });
@@ -2823,7 +2811,7 @@ async function handleAddUser(e) {
       });
       document.getElementById('add-user-form').reset();
       document.getElementById('add-user-form-container').hidden = true;
-      renderAdminViews();
+      await refreshAdminData();
       qlPopup.toast('success', `User "${getUserFullName(created)}" (${created.universityId}) has been created.`);
     } catch (err) {
       qlPopup.alert('warning', 'Unable to Create User', err.message || 'Could not create user.');
@@ -2881,10 +2869,10 @@ function renderAdminReports() {
   if (!tbody) return;
 
   tbody.innerHTML = offices.map(o => {
-    const issued = tickets.filter(t => t.officeId === o.id).length;
-    const comp = tickets.filter(t => t.officeId === o.id && t.status === TICKET_STATUS.COMPLETED).length;
-    const canc = tickets.filter(t => t.officeId === o.id && t.status === TICKET_STATUS.CANCELLED).length;
-    const wait = tickets.filter(t => t.officeId === o.id && t.status === TICKET_STATUS.WAITING).length;
+    const issued = tickets.filter(t => Number(t.officeId) === Number(o.id)).length;
+    const comp = tickets.filter(t => Number(t.officeId) === Number(o.id) && t.status === TICKET_STATUS.COMPLETED).length;
+    const canc = tickets.filter(t => Number(t.officeId) === Number(o.id) && t.status === TICKET_STATUS.CANCELLED).length;
+    const wait = tickets.filter(t => Number(t.officeId) === Number(o.id) && t.status === TICKET_STATUS.WAITING).length;
 
     return `
       <tr>
