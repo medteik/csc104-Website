@@ -1070,21 +1070,39 @@ function pushMockNotification({ userId, title, body, type }) {
 // --------------------------------------------------------------------------
 // 6. BACKEND HTTP API LAYER (http://localhost:8080/api)
 // --------------------------------------------------------------------------
+const SERVICE_UNAVAILABLE_TITLE = 'Queue Service Temporarily Unavailable';
+const SERVICE_UNAVAILABLE_MESSAGE = "We're having trouble connecting to the campus queue server right now. Please check your connection and try again in a moment.";
+
+function createConnectionError(diagnosticMessage, status = 0) {
+  console.error(`[QueueLess API] ${diagnosticMessage}`);
+  const err = new Error(SERVICE_UNAVAILABLE_MESSAGE);
+  err.isConnectionError = true;
+  err.userTitle = SERVICE_UNAVAILABLE_TITLE;
+  err.userMessage = SERVICE_UNAVAILABLE_MESSAGE;
+  if (status) err.status = status;
+  return err;
+}
+
 async function requestJson(path, options = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
+  const targetUrl = `${API_BASE_URL}${path}`;
   let res;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
+    res = await fetch(targetUrl, {
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options,
       signal: controller.signal
     });
   } catch (networkErr) {
     if (networkErr && networkErr.name === 'AbortError') {
-      throw new Error('Request timed out. Make sure ApiServer is running and responding on http://localhost:8080.');
+      throw createConnectionError(
+        `Request timed out for ${targetUrl}. Make sure ApiServer is running and responding.`
+      );
     }
-    throw new Error('Cannot reach QueueLess backend at http://localhost:8080. Make sure ApiServer is running.');
+    throw createConnectionError(
+      `Cannot reach QueueLess backend at ${targetUrl}. Make sure ApiServer is running. (${networkErr && networkErr.message ? networkErr.message : 'Network error'})`
+    );
   } finally {
     clearTimeout(timeoutId);
   }
@@ -1100,6 +1118,12 @@ async function requestJson(path, options = {}) {
   }
 
   if (!res.ok) {
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw createConnectionError(
+        `Gateway/service error (${res.status}) from ${targetUrl}.`,
+        res.status
+      );
+    }
     const err = new Error((data && data.error) || `Request failed (${res.status}).`);
     err.status = res.status;
     throw err;
@@ -1531,16 +1555,57 @@ function navigateToSection(role, targetSectionId) {
 // --------------------------------------------------------------------------
 // 9. AUTHENTICATION & SESSION HANDLERS
 // --------------------------------------------------------------------------
-function showAuthError(elId, msg) {
+function showAuthError(elId, errorOrMsg, onRetry = null) {
   const errorEl = document.getElementById(elId);
   if (!errorEl) return;
-  errorEl.textContent = msg;
+
+  const isConnection = Boolean(errorOrMsg && typeof errorOrMsg === 'object' && errorOrMsg.isConnectionError);
+  errorEl.classList.toggle('login-error--connection', isConnection);
+
+  if (isConnection) {
+    const title = errorOrMsg.userTitle || SERVICE_UNAVAILABLE_TITLE;
+    const message = errorOrMsg.userMessage || SERVICE_UNAVAILABLE_MESSAGE;
+    errorEl.innerHTML = `
+      <svg class="login-error-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="2" y1="2" x2="22" y2="22"></line>
+        <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+        <path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path>
+        <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path>
+        <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path>
+        <path d="M5 13a10 10 0 0 1 5.24-2.76"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+      <div class="login-error-content">
+        <div class="login-error-title">${escapeHtml(title)}</div>
+        <div class="login-error-message">${escapeHtml(message)}</div>
+      </div>
+      ${typeof onRetry === 'function' ? '<button type="button" class="login-error-retry">Retry</button>' : ''}
+    `;
+
+    const retryBtn = errorEl.querySelector('.login-error-retry');
+    if (retryBtn && typeof onRetry === 'function') {
+      retryBtn.addEventListener('click', () => {
+        retryBtn.disabled = true;
+        onRetry();
+      });
+    }
+  } else {
+    const text = typeof errorOrMsg === 'string'
+      ? errorOrMsg
+      : (errorOrMsg && errorOrMsg.message) || 'An error occurred.';
+    errorEl.textContent = text;
+  }
+
+  // Re-trigger entrance animation cleanly when shown again
+  errorEl.hidden = true;
+  void errorEl.offsetWidth;
   errorEl.hidden = false;
 }
 
 function hideAuthError(elId) {
   const errorEl = document.getElementById(elId);
   if (!errorEl) return;
+  errorEl.classList.remove('login-error--connection');
   errorEl.textContent = '';
   errorEl.hidden = true;
 }
@@ -1568,7 +1633,11 @@ async function handleLogin(e) {
       document.getElementById('login-form').reset();
       routeUserToDashboard(user);
     } catch (err) {
-      showAuthError('login-error', err.message || 'Invalid University ID / Username or Password.');
+      if (err && err.isConnectionError) {
+        showAuthError('login-error', err, () => handleLogin({ preventDefault() {} }));
+      } else {
+        showAuthError('login-error', (err && err.message) || 'Invalid University ID / Username or Password.');
+      }
     }
   }, 'Signing in...');
 }
@@ -1652,7 +1721,11 @@ async function handleSignup(e) {
           { label: 'Email',      value: created.email }
         ]);
     } catch (err) {
-      showAuthError('signup-error', err.message || 'Unable to create student account.');
+      if (err && err.isConnectionError) {
+        showAuthError('signup-error', err, () => handleSignup({ preventDefault() {} }));
+      } else {
+        showAuthError('signup-error', (err && err.message) || 'Unable to create student account.');
+      }
     }
   }, 'Creating account...');
 }
@@ -2933,10 +3006,21 @@ function initEventListeners() {
 
   // Login & Sign-Up forms
   const loginForm = document.getElementById('login-form');
-  if (loginForm) loginForm.addEventListener('submit', handleLogin);
+  if (loginForm) {
+    loginForm.addEventListener('submit', handleLogin);
+    ['login-username', 'login-password'].forEach(id => {
+      const input = document.getElementById(id);
+      if (input) input.addEventListener('input', () => hideAuthError('login-error'));
+    });
+  }
 
   const signupForm = document.getElementById('signup-form');
-  if (signupForm) signupForm.addEventListener('submit', handleSignup);
+  if (signupForm) {
+    signupForm.addEventListener('submit', handleSignup);
+    signupForm.querySelectorAll('input').forEach(input => {
+      input.addEventListener('input', () => hideAuthError('signup-error'));
+    });
+  }
 
   const forgotPasswordBtn = document.getElementById('btn-forgot-password');
   if (forgotPasswordBtn) {
