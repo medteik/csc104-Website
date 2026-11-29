@@ -7,27 +7,29 @@
    1. DESIGN TOKENS & CSS VARIABLES
    -------------------------------------------------------------------------- */
 :root {
-  /* Brand & Core Palette */
-  --color-primary: #173B57;          /* Deep Navy */
-  --color-primary-hover: #10293d;
-  --color-secondary: #246B9A;        /* Royal Blue */
-  --color-secondary-hover: #1b5377;
-  --color-accent: #3B82B8;
+  /* Brand & Core Palette (Twilight Iris -> Soft Violet) */
+  --color-primary: #3C2875;          /* Twilight Iris */
+  --color-primary-hover: #2E1D5C;
+  --color-secondary: #6E56CF;        /* Soft Violet */
+  --color-secondary-hover: #5B43BA;
+  --color-accent: #8B73E6;
+  --color-brand-gradient: linear-gradient(135deg, #3C2875 0%, #6E56CF 100%);
+  --color-brand-gradient-hover: linear-gradient(135deg, #2E1D5C 0%, #5B43BA 100%);
 
   /* Surfaces & Backgrounds */
-  --color-bg: #F4F7FA;              /* Soft Light Gray */
+  --color-bg: #F8F7FA;              /* Warm Stone */
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F8FAFC;
-  --color-surface-blue: #EBF3F8;
+  --color-surface-subtle: #FBF9FE;
+  --color-surface-blue: #F1EFFC;    /* Soft Lavender Tint */
 
   /* Typography & Text */
-  --color-text: #182B3B;            /* Charcoal */
-  --color-text-muted: #647587;
-  --color-text-light: #94A3B8;
+  --color-text: #181624;            /* Deep Plum Ink */
+  --color-text-muted: #5F5B70;
+  --color-text-light: #8D89A0;
 
   /* Borders & Dividers */
-  --color-border: #DCE5EC;
-  --color-border-subtle: #EDF2F7;
+  --color-border: #E5E1EE;
+  --color-border-subtle: #F1EEF7;
 
   /* State & Feedback */
   --color-success: #21845B;
@@ -47,14 +49,15 @@
   --color-neutral-border: #E5E7EB;
 
   /* Layout, Radii & Shadows */
-  --font-stack: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --font-stack: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
-  --shadow-sm: 0 1px 3px rgba(23, 59, 87, 0.06), 0 1px 2px rgba(23, 59, 87, 0.04);
-  --shadow-md: 0 4px 12px rgba(23, 59, 87, 0.08), 0 2px 4px rgba(23, 59, 87, 0.04);
-  --shadow-lg: 0 12px 28px rgba(23, 59, 87, 0.12), 0 4px 10px rgba(23, 59, 87, 0.06);
+  --shadow-sm: 0 1px 3px rgba(30, 20, 62, 0.06), 0 1px 2px rgba(30, 20, 62, 0.04);
+  --shadow-md: 0 4px 12px rgba(30, 20, 62, 0.08), 0 2px 4px rgba(30, 20, 62, 0.04);
+  --shadow-lg: 0 12px 28px rgba(30, 20, 62, 0.12), 0 4px 10px rgba(30, 20, 62, 0.06);
 
   --sidebar-width: 260px;
   --transition-fast: 0.15s ease;
@@ -146,7 +149,7 @@ abbr[title] {
 #screen-login {
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 10% 20%, rgba(36, 107, 154, 0.08) 0%, rgba(23, 59, 87, 0.04) 90%), var(--color-bg);
+  background: radial-gradient(circle at 12% 18%, rgba(110, 86, 207, 0.11) 0%, rgba(60, 40, 117, 0.04) 55%, transparent 85%), var(--color-bg);
   padding: 32px 16px;
 }
 
@@ -168,7 +171,7 @@ abbr[title] {
   justify-content: center;
   width: 52px;
   height: 52px;
-  background-color: var(--color-primary);
+  background: var(--color-brand-gradient);
   color: #FFFFFF;
   font-weight: 800;
   font-size: 1.25rem;
@@ -407,7 +410,7 @@ abbr[title] {
 .sidebar {
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
-  background-color: var(--color-primary);
+  background: linear-gradient(180deg, #322063 0%, #3C2875 55%, #4A338D 100%);
   color: #FFFFFF;
   display: flex;
   flex-direction: column;
@@ -415,7 +418,7 @@ abbr[title] {
   position: sticky;
   top: 0;
   padding: 24px 16px;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   z-index: 50;
   transition: transform var(--transition-normal);
 }
@@ -431,7 +434,8 @@ abbr[title] {
 .sidebar-logo {
   width: 36px;
   height: 36px;
-  background-color: var(--color-secondary);
+  background: var(--color-brand-gradient);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
   font-weight: 800;
   font-size: 0.95rem;
@@ -536,10 +540,10 @@ abbr[title] {
 
 .sidebar-nav-btn--active,
 .sidebar-nav-btn[aria-current="page"] {
-  background-color: var(--color-secondary) !important;
+  background: var(--color-brand-gradient) !important;
   color: #FFFFFF !important;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(24, 16, 48, 0.25);
 }
 
 .nav-badge {
@@ -631,7 +635,7 @@ abbr[title] {
   font-weight: 600;
   color: var(--color-secondary);
   background-color: var(--color-surface-blue);
-  border: 1px solid rgba(36, 107, 154, 0.2);
+  border: 1px solid rgba(110, 86, 207, 0.22);
   padding: 6px 14px;
   border-radius: 999px;
 }
@@ -810,9 +814,11 @@ abbr[title] {
 }
 
 .mini-ticket-number {
+  font-family: var(--font-mono);
   font-size: 1.75rem;
   font-weight: 800;
   color: var(--color-primary);
+  letter-spacing: -0.02em;
 }
 
 .mini-ticket-office {
@@ -913,7 +919,7 @@ abbr[title] {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(10, 20, 35, 0.6);
+  background-color: rgba(20, 14, 38, 0.58);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   display: flex;
@@ -936,7 +942,7 @@ abbr[title] {
   width: 100%;
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
-  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(23, 59, 87, 0.08);
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(60, 40, 117, 0.08);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1045,8 +1051,9 @@ abbr[title] {
 }
 
 .ticket-card-number {
+  font-family: var(--font-mono);
   font-size: 2.75rem;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--color-primary);
   letter-spacing: -0.03em;
   line-height: 1;
@@ -1224,7 +1231,7 @@ tbody td {
 .role-badge--student {
   background-color: var(--color-surface-blue);
   color: var(--color-secondary);
-  border: 1px solid rgba(36, 107, 154, 0.3);
+  border: 1px solid rgba(110, 86, 207, 0.28);
 }
 
 .role-badge--staff {
@@ -1234,9 +1241,9 @@ tbody td {
 }
 
 .role-badge--admin {
-  background-color: #EEF2FF;
-  color: #4F46E5;
-  border: 1px solid #C7D2FE;
+  background-color: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #DDD6FE;
 }
 
 /* --------------------------------------------------------------------------
@@ -1259,7 +1266,7 @@ tbody td {
 }
 
 .notification-item--unread {
-  background-color: #F8FBFE;
+  background-color: #F7F5FD;
 }
 
 .notification-item--alert {
@@ -1434,7 +1441,7 @@ input:focus,
 select:focus {
   outline: none;
   border-color: var(--color-secondary);
-  box-shadow: 0 0 0 3px rgba(36, 107, 154, 0.15);
+  box-shadow: 0 0 0 3px rgba(110, 86, 207, 0.18);
 }
 
 .form-hint {
@@ -1472,7 +1479,7 @@ select:focus {
    14. BUTTONS
    -------------------------------------------------------------------------- */
 .btn-primary {
-  background-color: var(--color-primary);
+  background: var(--color-brand-gradient);
   color: #FFFFFF;
   border: none;
   border-radius: var(--radius-sm);
@@ -1480,22 +1487,25 @@ select:focus {
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: background-color var(--transition-fast), transform var(--transition-fast);
+  transition: background var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
+  box-shadow: 0 2px 8px rgba(60, 40, 117, 0.18);
 }
 
 .btn-primary:hover {
-  background-color: var(--color-primary-hover);
+  background: var(--color-brand-gradient-hover);
   text-decoration: none;
   color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(60, 40, 117, 0.24);
 }
 
 .btn-primary:disabled {
-  background-color: var(--color-neutral-border);
+  background: var(--color-neutral-border);
   color: var(--color-neutral);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -1939,7 +1949,7 @@ button:active:not(:disabled) {
 .ql-popup-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(10, 20, 35, 0.6);
+  background-color: rgba(20, 14, 38, 0.58);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   display: flex;
@@ -1959,7 +1969,7 @@ button:active:not(:disabled) {
   position: relative;
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(23, 59, 87, 0.08);
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(60, 40, 117, 0.08);
   width: 100%;
   max-width: 456px;
   max-height: calc(100vh - 32px);
@@ -2152,7 +2162,7 @@ button:active:not(:disabled) {
 .ql-popup-textarea:focus {
   outline: none;
   border-color: var(--color-secondary);
-  box-shadow: 0 0 0 3px rgba(36, 107, 154, 0.15);
+  box-shadow: 0 0 0 3px rgba(110, 86, 207, 0.18);
 }
 
 .ql-popup-input-error {
