@@ -1948,7 +1948,7 @@ let joinModalFocusBefore = null;
 let joinModalCloseTimer = null;
 
 function openJoinQueueModal(officeId, officeName) {
-  const office = offices.find(o => o.id === officeId);
+  const office = offices.find(o => o.id != null && String(o.id) === String(officeId));
   if (!office || office.status !== OFFICE_STATUS.ACTIVE) {
     const statusText = office ? formatOfficeStatusLabel(office.status).toLowerCase() : 'closed';
     qlPopup.alert('warning', 'Office Not Accepting Queues',
@@ -1962,7 +1962,7 @@ function openJoinQueueModal(officeId, officeName) {
     return;
   }
 
-  pendingQueueOfficeId = officeId;
+  pendingQueueOfficeId = office.id;
   const modal = document.getElementById('join-queue-modal');
   const nameEl = document.getElementById('modal-office-name');
   const hoursEl = document.getElementById('modal-office-hours');
@@ -2033,7 +2033,7 @@ async function handleConfirmJoinQueue() {
   if (!pendingQueueOfficeId || !guardRoleAccess('student')) return;
 
   const confirmBtn = document.getElementById('btn-confirm-join');
-  const office = offices.find(o => o.id === pendingQueueOfficeId);
+  const office = offices.find(o => o.id != null && String(o.id) === String(pendingQueueOfficeId));
   if (!office || office.status !== OFFICE_STATUS.ACTIVE) {
     closeJoinQueueModal(true);
     qlPopup.alert('warning', 'Office Not Accepting Queues',
@@ -2301,7 +2301,7 @@ async function refreshStaffData() {
 
 function renderStaffViews(office) {
   if (!currentUser || currentUser.role !== 'STAFF') return;
-  const currentOffice = office || offices.find(o => o.id === currentUser.assignedOffice) || offices[0];
+  const currentOffice = office || offices.find(o => o.id != null && String(o.id) === String(currentUser.assignedOffice)) || offices[0];
   if (!currentOffice) return;
 
   const waitingTickets = getOfficeWaitingTickets(currentOffice.id);
@@ -2452,7 +2452,7 @@ async function handleStaffCompleteTicket(officeId) {
 
 function promptStaffCancelTicket(ticketId) {
   if (!guardRoleAccess('staff')) return;
-  const ticket = tickets.find(t => t.id === ticketId);
+  const ticket = tickets.find(t => t.id != null && String(t.id) === String(ticketId));
   if (!ticket || (ticket.status !== TICKET_STATUS.WAITING && ticket.status !== TICKET_STATUS.CALLED)) {
     qlPopup.alert('info', 'Ticket Not Cancellable', 'Only WAITING or CALLED tickets can be cancelled.');
     return;
