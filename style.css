@@ -1,11 +1,6 @@
-/* 
-   QueueLess — Student Queue Management System
-   style.css: Complete Front-End Design & SaaS Dashboard Styling
-  */
+/* QueueLess stylesheet */
 
-/* --------------------------------------------------------------------------
-   1. DESIGN TOKENS & CSS VARIABLES
-   -------------------------------------------------------------------------- */
+/* Theme colors and layout variables */
 :root {
   /* Brand & Core Palette (Twilight Iris -> Soft Violet) */
   --color-primary: #3C2875;          /* Twilight Iris */
@@ -64,9 +59,7 @@
   --transition-normal: 0.25s ease;
 }
 
-/* --------------------------------------------------------------------------
-   2. GLOBAL RESET & BASE STYLES
-   -------------------------------------------------------------------------- */
+/* Base reset and typography */
 *,
 *::before,
 *::after {
@@ -115,9 +108,7 @@ abbr[title] {
   font-weight: 700;
 }
 
-/* --------------------------------------------------------------------------
-   3. SCREEN & SECTION VISIBILITY CONTROLLERS
-   -------------------------------------------------------------------------- */
+/* Show/hide screens and sections */
 .screen {
   width: 100%;
   min-height: 100vh;
@@ -143,9 +134,7 @@ abbr[title] {
   display: none !important;
 }
 
-/* --------------------------------------------------------------------------
-   4. SCREEN 1: LOGIN SCREEN
-   -------------------------------------------------------------------------- */
+/* Login and registration screen */
 #screen-login {
   align-items: center;
   justify-content: center;
@@ -472,9 +461,7 @@ abbr[title] {
   color: var(--color-text-light);
 }
 
-/* --------------------------------------------------------------------------
-   5. DASHBOARD LAYOUT (STUDENT, STAFF, ADMIN)
-   -------------------------------------------------------------------------- */
+/* Dashboard layout (student, staff, admin) */
 #screen-student,
 #screen-staff,
 #screen-admin {
@@ -725,9 +712,7 @@ abbr[title] {
   margin: 0 auto;
 }
 
-/* --------------------------------------------------------------------------
-   6. SHARED SECTION COMPONENTS
-   -------------------------------------------------------------------------- */
+/* Shared dashboard cards and empty states */
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -915,9 +900,7 @@ abbr[title] {
   color: var(--color-text);
 }
 
-/* --------------------------------------------------------------------------
-   7. STUDENT JOIN A QUEUE (OFFICE CARDS & MODAL)
-   -------------------------------------------------------------------------- */
+/* Office cards and modal popups */
 .office-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
@@ -1105,9 +1088,7 @@ abbr[title] {
   border-top: 1px solid var(--color-border);
 }
 
-/* --------------------------------------------------------------------------
-   8. ACTIVE TICKET CARD (STUDENT)
-   -------------------------------------------------------------------------- */
+/* Active ticket card */
 .ticket-card {
   background-color: var(--color-surface);
   border: 2px solid var(--color-secondary);
@@ -1166,9 +1147,7 @@ abbr[title] {
   align-items: flex-start;
 }
 
-/* --------------------------------------------------------------------------
-   9. TABLES (HISTORY, QUEUE MANAGEMENT, ADMIN)
-   -------------------------------------------------------------------------- */
+/* Tables */
 .table-container {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1233,9 +1212,7 @@ tbody td {
   align-items: center;
 }
 
-/* --------------------------------------------------------------------------
-   10. STATUS BADGES & TAGS
-   -------------------------------------------------------------------------- */
+/* Status and role badges */
 .ticket-status,
 .office-status,
 .role-badge,
@@ -1323,9 +1300,7 @@ tbody td {
   border: 1px solid #DDD6FE;
 }
 
-/* --------------------------------------------------------------------------
-   11. NOTIFICATION CENTER
-   -------------------------------------------------------------------------- */
+/* Notifications list */
 .notification-list {
   display: flex;
   flex-direction: column;
@@ -1395,9 +1370,7 @@ tbody td {
   color: var(--color-text-light);
 }
 
-/* --------------------------------------------------------------------------
-   12. PROFILE & OFFICE INFO CARDS
-   -------------------------------------------------------------------------- */
+/* Profile and office info cards */
 .profile-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1459,9 +1432,7 @@ tbody td {
   box-shadow: var(--shadow-sm);
 }
 
-/* --------------------------------------------------------------------------
-   13. FORM PANELS & INPUTS
-   -------------------------------------------------------------------------- */
+/* Forms and inputs */
 .form-panel {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1552,9 +1523,7 @@ select:focus {
   margin-top: 8px;
 }
 
-/* --------------------------------------------------------------------------
-   14. BUTTONS
-   -------------------------------------------------------------------------- */
+/* Buttons */
 .btn-primary {
   background: var(--color-brand-gradient);
   color: #FFFFFF;
@@ -1862,9 +1831,7 @@ select:focus {
   text-decoration: underline;
 }
 
-/* --------------------------------------------------------------------------
-   15. REPORTS CHART PLACEHOLDER
-   -------------------------------------------------------------------------- */
+/* Reports section */
 .report-charts {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1891,9 +1858,7 @@ select:focus {
   margin-top: 20px;
 }
 
-/* --------------------------------------------------------------------------
-   16. ACCESSIBILITY & FOCUS STYLES
-   -------------------------------------------------------------------------- */
+/* Keyboard focus styles */
 :focus-visible {
   outline: 2px solid var(--color-secondary);
   outline-offset: 2px;
@@ -1907,9 +1872,7 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
-/* --------------------------------------------------------------------------
-   17. SECTION TRANSITION ANIMATIONS
-   -------------------------------------------------------------------------- */
+/* Animations */
 @keyframes fadeSlideIn {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -1933,9 +1896,7 @@ select:focus-visible {
   animation: slideInRight 0.2s ease both;
 }
 
-/* --------------------------------------------------------------------------
-   18. SIDEBAR OVERLAY (MOBILE BACKDROP)
-   -------------------------------------------------------------------------- */
+/* Mobile sidebar overlay */
 .sidebar-overlay {
   display: none;
   position: fixed;
@@ -1951,9 +1912,7 @@ select:focus-visible {
   display: block;
 }
 
-/* --------------------------------------------------------------------------
-   19. RESPONSIVE DESIGN (TABLET & MOBILE)
-   -------------------------------------------------------------------------- */
+/* Tablet and mobile layout */
 @media (max-width: 900px) {
   .sidebar {
     position: fixed;
@@ -2156,16 +2115,12 @@ select:focus-visible {
   }
 }
 
-/* --------------------------------------------------------------------------
-   20. BUTTON ACTIVE FEEDBACK
-   -------------------------------------------------------------------------- */
+/* Button press feedback */
 button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-/* --------------------------------------------------------------------------
-   21. QUEUELESS POPUP SYSTEM (ql-popup)
-   -------------------------------------------------------------------------- */
+/* Alert and confirm popup dialogs */
 
 /* Overlay backdrop */
 .ql-popup-overlay {
@@ -2450,9 +2405,7 @@ button:active:not(:disabled) {
   outline-offset: 2px;
 }
 
-/* --------------------------------------------------------------------------
-   22. TOAST NOTIFICATION SYSTEM
-   -------------------------------------------------------------------------- */
+/* Toast notifications */
 .ql-toast-container {
   position: fixed;
   bottom: 24px;
@@ -2506,9 +2459,7 @@ button:active:not(:disabled) {
 
 .ql-toast-msg { color: var(--color-text); flex: 1; }
 
-/* --------------------------------------------------------------------------
-   23. JOIN QUEUE MODAL — ACKNOWLEDGMENT INLINE WARNING
-   -------------------------------------------------------------------------- */
+/* Join queue modal warning */
 .modal-ack-warning {
   font-size: 0.825rem;
   font-weight: 600;
@@ -2522,9 +2473,7 @@ button:active:not(:disabled) {
   animation: fadeSlideIn 0.18s ease;
 }
 
-/* --------------------------------------------------------------------------
-   24. RESPONSIVE ADJUSTMENTS FOR POPUPS AND TOASTS
-   -------------------------------------------------------------------------- */
+/* Mobile styles for popups and toasts */
 @media (max-width: 480px) {
   .ql-popup,
   .modal-card {
@@ -2593,9 +2542,7 @@ button:active:not(:disabled) {
   }
 }
 
-/* --------------------------------------------------------------------------
-   25. PREFERS-REDUCED-MOTION (must be last)
-   -------------------------------------------------------------------------- */
+/* Reduced motion preference (keep last) */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,7 +1,4 @@
-<!-- 
- QueueLess — Student Queue Management System
- index.html: foundation of the front-end prototype for the QueueLess web application
- --> 
+<!-- QueueLess main page --> 
 
 
 <!DOCTYPE html>
@@ -19,10 +16,7 @@
 
   <body>
 
-    <!-- ================================================================
-         SCREEN 1: LOGIN
-         Shown by default. All other screens are hidden.
-    ================================================================ -->
+    <!-- Login screen -->
     <div id="screen-login" class="screen screen--active" role="main" aria-label="Login screen">
 
     
@@ -65,7 +59,7 @@
             </button>
           </div>
 
-          <!-- Panel 1: Sign In -->
+          <!-- Sign in tab -->
           <div id="panel-signin" role="tabpanel" aria-labelledby="tab-signin">
             <h2 class="login-card-heading">Sign in to your account</h2>
 
@@ -153,7 +147,7 @@
             </p>
           </div>
 
-          <!-- Panel 2: Create Student Account (Student-only public registration) -->
+          <!-- Student registration tab -->
           <div id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" hidden>
             <h2 class="login-card-heading">Create student account</h2>
 
@@ -322,7 +316,7 @@
         </div>
 
         <footer class="login-footer">
-          <p>QueueLess &mdash; Front-end prototype &mdash; Academic project</p>
+          <p>QueueLess &mdash; Student Queue Management System</p>
         </footer>
 
       </div>
@@ -330,10 +324,7 @@
     </div>
 
 
-    <!-- ================================================================
-         SCREEN 2: STUDENT DASHBOARD
-         Hidden on load. Shown by JavaScript after student login.
-    ================================================================ -->
+    <!-- Student dashboard -->
     <div id="screen-student" class="screen screen--hidden" aria-label="Student dashboard">
 
       <!-- Sidebar -->
@@ -450,7 +441,7 @@
 
         <main id="student-main" class="dashboard-main">
 
-          <!-- A. STUDENT HOME / DASHBOARD -->
+          <!-- Student home -->
           <section
             id="section-student-home"
             class="dashboard-section section--active"
@@ -534,7 +525,7 @@
           </section>
 
 
-          <!-- B. JOIN A QUEUE -->
+          <!-- Join a queue -->
           <section
             id="section-student-join-queue"
             class="dashboard-section section--hidden"
@@ -650,7 +641,7 @@
 
             </div>
 
-            <!-- Join Queue Confirmation Modal (hidden, shown by JS) -->
+            <!-- Join queue popup -->
             <div id="join-queue-modal" class="modal-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="modal-heading">
               <div class="modal-card">
                 <div class="modal-header">
@@ -725,7 +716,7 @@
           </section>
 
 
-          <!-- C. MY ACTIVE TICKET -->
+          <!-- Active ticket -->
           <section
             id="section-student-active-ticket"
             class="dashboard-section section--hidden"
@@ -806,7 +797,7 @@
           </section>
 
 
-          <!-- D. QUEUE HISTORY -->
+          <!-- Queue history -->
           <section
             id="section-student-history"
             class="dashboard-section section--hidden"
@@ -864,7 +855,7 @@
           </section>
 
 
-          <!-- E. NOTIFICATIONS -->
+          <!-- Notifications -->
           <section
             id="section-student-notifications"
             class="dashboard-section section--hidden"
@@ -960,7 +951,7 @@
           </section>
 
 
-          <!-- F. MY PROFILE -->
+          <!-- Student profile -->
           <section
             id="section-student-profile"
             class="dashboard-section section--hidden"
@@ -1017,10 +1008,7 @@
     </div>
 
 
-    <!-- ================================================================
-         SCREEN 3: STAFF DASHBOARD
-         Hidden on load. Shown by JavaScript after staff login.
-    ================================================================ -->
+    <!-- Staff dashboard -->
     <div id="screen-staff" class="screen screen--hidden" aria-label="Staff dashboard">
 
       <aside id="sidebar-staff" class="sidebar" aria-label="Staff navigation">
@@ -1114,7 +1102,7 @@
 
         <main id="staff-main" class="dashboard-main">
 
-          <!-- A. STAFF HOME / DASHBOARD -->
+          <!-- Staff home -->
           <section
             id="section-staff-home"
             class="dashboard-section section--active"
@@ -1165,7 +1153,7 @@
           </section>
 
 
-          <!-- B. MANAGE QUEUE -->
+          <!-- Manage queue -->
           <section
             id="section-staff-manage-queue"
             class="dashboard-section section--hidden"
@@ -1257,7 +1245,7 @@
           </section>
 
 
-          <!-- C. STAFF QUEUE HISTORY -->
+          <!-- Staff queue history -->
           <section
             id="section-staff-history"
             class="dashboard-section section--hidden"
@@ -1309,7 +1297,7 @@
           </section>
 
 
-          <!-- D. OFFICE INFORMATION -->
+          <!-- Office info -->
           <section
             id="section-staff-office-info"
             class="dashboard-section section--hidden"
@@ -1355,10 +1343,7 @@
     </div>
 
 
-    <!-- ================================================================
-         SCREEN 4: ADMINISTRATOR DASHBOARD
-         Hidden on load. Shown by JavaScript after admin login.
-    ================================================================ -->
+    <!-- Admin dashboard -->
     <div id="screen-admin" class="screen screen--hidden" aria-label="Administrator dashboard">
 
       <aside id="sidebar-admin" class="sidebar" aria-label="Administrator navigation">
@@ -1462,7 +1447,7 @@
 
         <main id="admin-main" class="dashboard-main">
 
-          <!-- A. ADMIN HOME / DASHBOARD -->
+          <!-- Admin home -->
           <section
             id="section-admin-home"
             class="dashboard-section section--active"
@@ -1541,7 +1526,7 @@
           </section>
 
 
-          <!-- B. MANAGE OFFICES -->
+          <!-- Manage offices -->
           <section
             id="section-admin-offices"
             class="dashboard-section section--hidden"
@@ -1556,7 +1541,7 @@
               </div>
             </div>
 
-            <!-- Add Office Form (hidden by default, shown by JS) -->
+            <!-- Add office form -->
             <div id="add-office-form-container" class="form-panel" hidden>
               <h4>Add New Office</h4>
               <form id="add-office-form" class="admin-form" novalidate>
@@ -1662,7 +1647,7 @@
           </section>
 
 
-          <!-- C. MANAGE USERS -->
+          <!-- Manage users -->
           <section
             id="section-admin-users"
             class="dashboard-section section--hidden"
@@ -1677,7 +1662,7 @@
               </div>
             </div>
 
-            <!-- Add User Form (hidden by default) -->
+            <!-- Add user form -->
             <div id="add-user-form-container" class="form-panel" hidden>
               <h4>Add New User</h4>
               <form id="add-user-form" class="admin-form" novalidate>
@@ -1764,7 +1749,7 @@
               </table>
             </div>
 
-            <!-- Edit User Modal (reuses the same modal-overlay / modal-card system) -->
+            <!-- Edit user popup -->
             <div
               id="edit-user-modal"
               class="modal-overlay"
@@ -1869,7 +1854,7 @@
           </section>
 
 
-          <!-- D. ALL QUEUE TRANSACTIONS -->
+          <!-- All queue transactions -->
           <section
             id="section-admin-transactions"
             class="dashboard-section section--hidden"
@@ -1933,7 +1918,7 @@
           </section>
 
 
-          <!-- E. REPORTS -->
+          <!-- Reports -->
           <section
             id="section-admin-reports"
             class="dashboard-section section--hidden"
@@ -1970,8 +1955,7 @@
             <div class="report-charts">
               <h4>Queue Activity per Office</h4>
               <p class="section-subtitle">
-                Chart visualization will be integrated in a future update.
-                The table below shows raw data ready for charting.
+                Live breakdown of issued, completed, cancelled, and waiting tickets across all offices.
               </p>
 
               <div class="table-container" role="region" aria-label="Queue activity per office" tabindex="0">
@@ -1986,47 +1970,8 @@
                       <th scope="col">Waiting</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr>
-                      <td>Registrar's Office</td>
-                      <td>22</td>
-                      <td>13</td>
-                      <td>3</td>
-                      <td>6</td>
-                    </tr>
-                    <tr>
-                      <td>Cashier's Office</td>
-                      <td>24</td>
-                      <td>18</td>
-                      <td>3</td>
-                      <td>3</td>
-                    </tr>
-                    <tr>
-                      <td>University Clinic</td>
-                      <td>0</td>
-                      <td>0</td>
-                      <td>0</td>
-                      <td>0</td>
-                    </tr>
-                    <tr>
-                      <td>IT Office</td>
-                      <td>8</td>
-                      <td>6</td>
-                      <td>0</td>
-                      <td>2</td>
-                    </tr>
-                  </tbody>
+                  <tbody></tbody>
                 </table>
-              </div>
-
-              <!-- Chart placeholder: JavaScript will render a chart here -->
-              <div
-                id="chart-placeholder"
-                class="chart-placeholder"
-                role="img"
-                aria-label="Queue activity chart placeholder — to be implemented"
-              >
-                <p>Queue activity chart will appear here.</p>
               </div>
 
             </div>
@@ -2039,10 +1984,7 @@
     </div>
 
 
-    <!-- ================================================================
-         QUEUELESS POPUP SYSTEM
-         Central modal overlay — all custom dialogs render here.
-    ================================================================ -->
+    <!-- Alert and confirm popup -->
     <div
       id="ql-popup-overlay"
       class="ql-popup-overlay"
@@ -2087,12 +2029,12 @@
             <p class="ql-popup-input-error" id="ql-popup-input-error" role="alert" hidden></p>
           </div>
         </div>
-        <!-- Action buttons — built dynamically by qlPopup -->
+        <!-- Popup action buttons -->
         <div class="ql-popup-footer" id="ql-popup-footer"></div>
       </div>
     </div>
 
-    <!-- Toast notification container (non-blocking feedback) -->
+    <!-- Toast notifications -->
     <div id="ql-toast-container" class="ql-toast-container" aria-live="polite" aria-atomic="false"></div>
 
     <!-- Mobile sidebar backdrop overlay -->

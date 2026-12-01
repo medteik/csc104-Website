@@ -1,9 +1,6 @@
-// QueueLess — Student Queue Management System
-// Client-side Navigation, Validation, Sanitization, Mock API & Queue Logic
+// QueueLess frontend logic
 
-// --------------------------------------------------------------------------
-// 1. CONFIGURATION, CONSTANTS & LOCAL STORAGE KEYS
-// --------------------------------------------------------------------------
+// App settings and status constants
 const API_BASE_URL = 'http://localhost:8080/api';
 
 const STORAGE_KEYS = {
@@ -29,9 +26,7 @@ const ACCOUNT_STATUS = {
   SUSPENDED: 'SUSPENDED'
 };
 
-// --------------------------------------------------------------------------
-// 2. SECURITY, SANITIZATION & ANTI-TROLLING VALIDATION
-// --------------------------------------------------------------------------
+// Input validation and text cleanup helpers
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -297,10 +292,7 @@ function validateOfficeText(raw, label, minLen = 2, maxLen = 100) {
   return { ok: true, value: val };
 }
 
-// --------------------------------------------------------------------------
-// 3. POPUP SYSTEM (qlPopup)
-// Replaces all native alert() and confirm() dialogs with styled UI.
-// --------------------------------------------------------------------------
+// Custom popup dialogs and toast notifications
 const qlPopup = (() => {
   const ICONS = {
     info:        'i',
@@ -616,9 +608,7 @@ const qlPopup = (() => {
   return { show, alert, confirm, toast, close, init, _syncScrollLock };
 })();
 
-// --------------------------------------------------------------------------
-// 4. CLIENT CACHE & SESSION STORAGE
-// --------------------------------------------------------------------------
+// Local cache and saved login session
 
 function normalizeUserRecord(u) {
   let firstName = u.firstName || '';
@@ -816,9 +806,7 @@ function getStudentQueueMetrics(ticket) {
   };
 }
 
-// --------------------------------------------------------------------------
-// 6. BACKEND HTTP API LAYER (http://localhost:8080/api)
-// --------------------------------------------------------------------------
+// Backend API calls (http://localhost:8080/api)
 const SERVICE_UNAVAILABLE_TITLE = 'Queue Service Temporarily Unavailable';
 const SERVICE_UNAVAILABLE_MESSAGE = "We're having trouble connecting to the campus queue server right now. Please check your connection and try again in a moment.";
 
@@ -1140,9 +1128,7 @@ const api = {
   }
 };
 
-// --------------------------------------------------------------------------
-// 7. ACTION LOCK HELPER & ROLE ACCESS GUARD
-// --------------------------------------------------------------------------
+// Button lock helper and role check
 async function withButtonLock(buttons, fn, loadingText = null) {
   const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
   if (list.some(b => b.disabled)) return;
@@ -1174,9 +1160,7 @@ function guardRoleAccess(requiredRole) {
   return true;
 }
 
-// --------------------------------------------------------------------------
-// 8. SCREEN, AUTH TAB & SECTION NAVIGATION
-// --------------------------------------------------------------------------
+// Screen switching and sidebar navigation
 function showScreen(screenId) {
   const screens = ['screen-login', 'screen-student', 'screen-staff', 'screen-admin'];
   screens.forEach(id => {
@@ -1329,9 +1313,7 @@ function navigateToSection(role, targetSectionId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// --------------------------------------------------------------------------
-// 9. AUTHENTICATION & SESSION HANDLERS
-// --------------------------------------------------------------------------
+// Login, registration, and logout handlers
 function showAuthError(elId, errorOrMsg, onRetry = null) {
   const errorEl = document.getElementById(elId);
   if (!errorEl) return;
@@ -1556,9 +1538,7 @@ function routeUserToDashboard(user) {
   }
 }
 
-// --------------------------------------------------------------------------
-// 10. STUDENT DASHBOARD LOGIC
-// --------------------------------------------------------------------------
+// Student dashboard
 function setupStudentDashboard(user) {
   const fullName = getUserFullName(user);
   const nameEl = document.getElementById('student-display-name');
@@ -2037,9 +2017,7 @@ async function handleMarkAllNotificationsRead() {
   await refreshStudentData();
 }
 
-// --------------------------------------------------------------------------
-// 11. STAFF DASHBOARD LOGIC (STRICT FIFO)
-// --------------------------------------------------------------------------
+// Staff dashboard (FIFO queue)
 function setupStaffDashboard(user) {
   const fullName = getUserFullName(user);
   const nameEl = document.getElementById('staff-display-name');
@@ -2279,9 +2257,7 @@ function handleStaffSkipTicket(officeId) {
   promptStaffCancelTicket(called.id);
 }
 
-// --------------------------------------------------------------------------
-// 12. ADMINISTRATOR DASHBOARD LOGIC
-// --------------------------------------------------------------------------
+// Admin dashboard
 function setupAdminDashboard(user) {
   const nameEl = document.getElementById('admin-display-name');
   if (nameEl) nameEl.textContent = getUserFullName(user);
@@ -3101,9 +3077,7 @@ function renderAdminReports() {
   }).join('');
 }
 
-// --------------------------------------------------------------------------
-// 13. DATE / TIME FORMATTING HELPERS
-// --------------------------------------------------------------------------
+// Date and time formatting helpers
 function formatDate(isoString) {
   if (!isoString) return '—';
   return new Date(isoString).toLocaleDateString('en-US', {
@@ -3125,9 +3099,7 @@ function formatDateTime(isoString) {
   });
 }
 
-// --------------------------------------------------------------------------
-// 14. EVENT LISTENERS INITIALIZATION
-// --------------------------------------------------------------------------
+// Wire up button clicks and form events
 function wirePasswordToggle(buttonId, inputId) {
   const btn = document.getElementById(buttonId);
   const input = document.getElementById(inputId);
@@ -3403,9 +3375,7 @@ function initEventListeners() {
   }
 }
 
-// --------------------------------------------------------------------------
-// 15. APPLICATION BOOTSTRAP
-// --------------------------------------------------------------------------
+// Start the app when the page loads
 document.addEventListener('DOMContentLoaded', () => {
   qlPopup.init();
   initEventListeners();
