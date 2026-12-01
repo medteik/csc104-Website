@@ -1712,12 +1712,12 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="new-user-password">Initial Password (Dev Mock) <abbr title="required">*</abbr></label>
+                  <label for="new-user-password">Initial Password <abbr title="required">*</abbr></label>
                   <div class="input-with-toggle">
                     <input type="password" id="new-user-password" name="password" maxlength="72" required placeholder="8–72 characters" />
                     <button type="button" id="toggle-new-user-password" class="btn-toggle-password" aria-label="Show password" aria-controls="new-user-password">Show</button>
                   </div>
-                  <span class="form-hint">Dev-only mock credential; real accounts will be hashed by the backend.</span>
+                  <span class="form-hint">Minimum 8 characters; securely hashed by the backend.</span>
                 </div>
                 <div class="form-row-2">
                   <div class="form-group">
@@ -1760,42 +1760,110 @@
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>
-                <tbody id="admin-users-tbody">
-                  <tr>
-                    <td>2024-00001</td>
-                    <td>Sample Student Name</td>
-                    <td>2024-00001@university.edu.ph</td>
-                    <td><span class="role-badge role-badge--student">Student</span></td>
-                    <td><span class="account-status account-status--active">Active</span></td>
-                    <td class="table-actions">
-                      <button type="button" class="btn-table-action btn-primary-sm" data-action="edit-user" data-id="2024-00001">Edit</button>
-                      <button type="button" class="btn-table-action btn-danger-sm" data-action="deactivate-user" data-id="2024-00001">Deactivate</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>STF-001</td>
-                    <td>Sample Staff Name</td>
-                    <td>staff01@university.edu.ph</td>
-                    <td><span class="role-badge role-badge--staff">Staff</span></td>
-                    <td><span class="account-status account-status--active">Active</span></td>
-                    <td class="table-actions">
-                      <button type="button" class="btn-table-action btn-primary-sm" data-action="edit-user" data-id="STF-001">Edit</button>
-                      <button type="button" class="btn-table-action btn-danger-sm" data-action="deactivate-user" data-id="STF-001">Deactivate</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>ADM-001</td>
-                    <td>Sample Admin Name</td>
-                    <td>admin01@university.edu.ph</td>
-                    <td><span class="role-badge role-badge--admin">Admin</span></td>
-                    <td><span class="account-status account-status--active">Active</span></td>
-                    <td class="table-actions">
-                      <button type="button" class="btn-table-action btn-primary-sm" data-action="edit-user" data-id="ADM-001">Edit</button>
-                      <button type="button" class="btn-table-action btn-danger-sm" data-action="deactivate-user" data-id="ADM-001">Deactivate</button>
-                    </td>
-                  </tr>
-                </tbody>
+                <tbody id="admin-users-tbody"></tbody>
               </table>
+            </div>
+
+            <!-- Edit User Modal (reuses the same modal-overlay / modal-card system) -->
+            <div
+              id="edit-user-modal"
+              class="modal-overlay"
+              hidden
+              aria-modal="true"
+              aria-hidden="true"
+              role="dialog"
+              aria-labelledby="edit-user-modal-title"
+              aria-describedby="edit-user-modal-subtitle"
+            >
+              <div class="modal-card">
+                <div class="modal-header">
+                  <div class="modal-header-main">
+                    <div class="modal-header-icon" aria-hidden="true">&#9998;</div>
+                    <div>
+                      <h4 id="edit-user-modal-title" class="modal-title">Edit User</h4>
+                      <p id="edit-user-modal-subtitle" class="modal-subtitle">Update name or switch role between Student and Staff.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-close-edit-user-modal"
+                    class="ql-popup-close"
+                    aria-label="Close Edit User dialog"
+                  >
+                    &times;
+                  </button>
+                </div>
+
+                <form id="edit-user-form" class="edit-user-form" novalidate>
+                  <div class="modal-scroll-body">
+                    <div class="edit-user-chips" aria-label="Account identifiers">
+                      <span class="edit-user-chip">
+                        <span class="edit-user-chip-label">ID</span>
+                        <span id="edit-user-chip-id" class="edit-user-chip-value"></span>
+                      </span>
+                      <span class="edit-user-chip">
+                        <span class="edit-user-chip-label">Email</span>
+                        <span id="edit-user-chip-email" class="edit-user-chip-value"></span>
+                      </span>
+                    </div>
+
+                    <div id="edit-user-server-error" class="edit-user-server-error" role="alert" hidden></div>
+
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="edit-user-first-name">First Name <abbr title="required">*</abbr></label>
+                        <input
+                          type="text"
+                          id="edit-user-first-name"
+                          name="firstName"
+                          maxlength="100"
+                          required
+                          autocomplete="given-name"
+                          aria-describedby="edit-user-first-name-error"
+                        />
+                        <p id="edit-user-first-name-error" class="field-inline-error" role="alert" hidden></p>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="edit-user-last-name">Last Name <abbr title="required">*</abbr></label>
+                        <input
+                          type="text"
+                          id="edit-user-last-name"
+                          name="lastName"
+                          maxlength="100"
+                          required
+                          autocomplete="family-name"
+                          aria-describedby="edit-user-last-name-error"
+                        />
+                        <p id="edit-user-last-name-error" class="field-inline-error" role="alert" hidden></p>
+                      </div>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="edit-user-role">Role <abbr title="required">*</abbr></label>
+                      <select id="edit-user-role" name="role" required aria-describedby="edit-user-role-note">
+                        <option value="STUDENT">Student</option>
+                        <option value="STAFF">Staff</option>
+                      </select>
+                      <div id="edit-user-role-note" class="edit-user-role-note" role="status" hidden></div>
+                    </div>
+
+                    <div id="edit-user-confirm-box" class="edit-user-confirm-box" role="region" aria-live="polite" hidden>
+                      <p id="edit-user-confirm-text" class="edit-user-confirm-text"></p>
+                    </div>
+                  </div>
+
+                  <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="btn-cancel-edit-user">
+                      Cancel
+                    </button>
+                    <button type="submit" class="btn-primary" id="btn-save-edit-user" disabled>
+                      <span class="btn-spinner" id="edit-user-save-spinner" hidden aria-hidden="true"></span>
+                      <span id="edit-user-save-label">Save Changes</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
 
           </section>

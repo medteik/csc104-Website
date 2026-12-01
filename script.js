@@ -7,12 +7,7 @@
 const API_BASE_URL = 'http://localhost:8080/api';
 
 const STORAGE_KEYS = {
-  USERS: 'ql_users',
-  OFFICES: 'ql_offices',
-  TICKETS: 'ql_tickets',
-  NOTIFICATIONS: 'ql_notifications',
-  SESSION: 'ql_session_user',
-  COUNTERS: 'ql_ticket_counters'
+  SESSION: 'ql_session_user'
 };
 
 const TICKET_STATUS = {
@@ -339,7 +334,10 @@ const qlPopup = (() => {
   function _syncScrollLock() {
     const popupOverlay = _el('ql-popup-overlay');
     const joinModal = _el('join-queue-modal');
-    const anyOpen = (popupOverlay && !popupOverlay.hidden) || (joinModal && !joinModal.hidden);
+    const editUserModal = _el('edit-user-modal');
+    const anyOpen = (popupOverlay && !popupOverlay.hidden)
+      || (joinModal && !joinModal.hidden)
+      || (editUserModal && !editUserModal.hidden);
     document.body.style.overflow = anyOpen ? 'hidden' : '';
   }
 
@@ -619,239 +617,8 @@ const qlPopup = (() => {
 })();
 
 // --------------------------------------------------------------------------
-// 4. INITIAL SEED DATA (Aligned with PostgreSQL Schema)
+// 4. CLIENT CACHE & SESSION STORAGE
 // --------------------------------------------------------------------------
-const SEED_USERS = [
-  {
-    id: '2024-00001',
-    universityId: '2024-00001',
-    username: '2024-00001',
-    password: 'student', // Dev-only mock credential
-    firstName: 'Maria',
-    lastName: 'Santos',
-    email: '2024-00001@university.edu.ph',
-    phoneNumber: '+63 917 100 0001',
-    role: 'STUDENT',
-    accountStatus: ACCOUNT_STATUS.ACTIVE
-  },
-  {
-    id: 'STF-001',
-    universityId: 'STF-001',
-    username: 'staff01',
-    password: 'staff', // Dev-only mock credential
-    firstName: 'Carlos',
-    lastName: 'Reyes',
-    email: 'staff01@university.edu.ph',
-    phoneNumber: '+63 917 200 0001',
-    role: 'STAFF',
-    assignedOffice: 'OFF-001',
-    accountStatus: ACCOUNT_STATUS.ACTIVE
-  },
-  {
-    id: 'ADM-001',
-    universityId: 'ADM-001',
-    username: 'admin01',
-    password: 'admin', // Dev-only mock credential
-    firstName: 'Evelyn',
-    lastName: 'Tan',
-    email: 'admin01@university.edu.ph',
-    phoneNumber: '+63 917 300 0001',
-    role: 'ADMIN',
-    assignedOffice: 'ALL',
-    accountStatus: ACCOUNT_STATUS.ACTIVE
-  }
-];
-
-const SEED_OFFICES = [
-  {
-    id: 'OFF-001',
-    name: "Registrar's Office",
-    desc: 'Enrollment, student records, certificates, and academic documents.',
-    hours: '8:00 AM – 5:00 PM, Mon–Fri',
-    location: 'Administration Building, Room 101',
-    avgDuration: 10,
-    status: OFFICE_STATUS.ACTIVE,
-    ticketPrefix: 'REG'
-  },
-  {
-    id: 'OFF-002',
-    name: "Cashier's Office",
-    desc: 'Tuition payments, fees, and authorized financial transactions.',
-    hours: '8:00 AM – 4:00 PM, Mon–Fri',
-    location: 'Administration Building, Ground Floor',
-    avgDuration: 7,
-    status: OFFICE_STATUS.ACTIVE,
-    ticketPrefix: 'CSH'
-  },
-  {
-    id: 'OFF-003',
-    name: 'University Clinic',
-    desc: 'Basic health services, medical certificates, and student health assistance.',
-    hours: '8:00 AM – 5:00 PM, Mon–Fri',
-    location: 'Student Health Center, Room 105',
-    avgDuration: 15,
-    status: OFFICE_STATUS.CLOSED,
-    ticketPrefix: 'CLN'
-  },
-  {
-    id: 'OFF-004',
-    name: 'Information Technology Office',
-    desc: 'IT support, student email accounts, and university system access.',
-    hours: '8:00 AM – 5:00 PM, Mon–Fri',
-    location: 'Technology Center, 2nd Floor',
-    avgDuration: 10,
-    status: OFFICE_STATUS.ACTIVE,
-    ticketPrefix: 'ITO'
-  }
-];
-
-const SEED_TICKETS = [
-  {
-    id: 'TKT-001',
-    ticketNumber: 'REG-005',
-    studentId: '2024-00001',
-    studentName: 'Maria Santos',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Certificate of Enrollment',
-    status: TICKET_STATUS.COMPLETED,
-    remarks: '',
-    issuedAt: '2026-11-10T09:00:00+08:00',
-    completedAt: '2026-11-10T09:18:00+08:00'
-  },
-  {
-    id: 'TKT-002',
-    ticketNumber: 'CSH-012',
-    studentId: '2024-00001',
-    studentName: 'Maria Santos',
-    officeId: 'OFF-002',
-    officeName: "Cashier's Office",
-    serviceType: 'Tuition Payment',
-    status: TICKET_STATUS.COMPLETED,
-    remarks: '',
-    issuedAt: '2026-11-08T10:15:00+08:00',
-    completedAt: '2026-11-08T10:32:00+08:00'
-  },
-  {
-    id: 'TKT-003',
-    ticketNumber: 'REG-022',
-    studentId: '2024-00001',
-    studentName: 'Maria Santos',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Transcript Request',
-    status: TICKET_STATUS.CANCELLED,
-    remarks: '',
-    issuedAt: '2026-11-05T13:30:00+08:00',
-    completedAt: '2026-11-05T13:45:00+08:00'
-  },
-  {
-    id: 'TKT-004',
-    ticketNumber: 'REG-014',
-    studentId: '2024-00088',
-    studentName: 'John Doe',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Diploma Verification',
-    status: TICKET_STATUS.CALLED,
-    remarks: '',
-    issuedAt: '2026-11-15T07:45:00+08:00',
-    completedAt: null
-  },
-  {
-    id: 'TKT-005',
-    ticketNumber: 'REG-015',
-    studentId: '2024-00031',
-    studentName: 'Jane Smith',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Certificate of Enrollment',
-    status: TICKET_STATUS.WAITING,
-    remarks: '',
-    issuedAt: '2026-11-15T07:55:00+08:00',
-    completedAt: null
-  },
-  {
-    id: 'TKT-006',
-    ticketNumber: 'REG-016',
-    studentId: '2024-00045',
-    studentName: 'Mark Lee',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Grade Request',
-    status: TICKET_STATUS.WAITING,
-    remarks: '',
-    issuedAt: '2026-11-15T08:02:00+08:00',
-    completedAt: null
-  },
-  {
-    id: 'TKT-007',
-    ticketNumber: 'REG-017',
-    studentId: '2024-00012',
-    studentName: 'Ana Reyes',
-    officeId: 'OFF-001',
-    officeName: "Registrar's Office",
-    serviceType: 'Document Authentication',
-    status: TICKET_STATUS.WAITING,
-    remarks: '',
-    issuedAt: '2026-11-15T08:10:00+08:00',
-    completedAt: null
-  }
-];
-
-const SEED_COUNTERS = {
-  'OFF-001': 22,
-  'OFF-002': 12,
-  'OFF-003': 3,
-  'OFF-004': 5
-};
-
-const SEED_NOTIFICATIONS = [
-  {
-    id: 'NOTIF-001',
-    userId: '2024-00001',
-    title: 'Your Turn Is Approaching',
-    body: 'You are now 2nd in line at the Registrar’s Office. Please prepare your documents.',
-    type: 'info',
-    time: '2026-11-15T09:00:00+08:00',
-    read: false
-  },
-  {
-    id: 'NOTIF-002',
-    userId: '2024-00001',
-    title: 'Ticket Completed',
-    body: 'Your ticket CSH-012 at the Cashier’s Office has been marked as completed.',
-    type: 'success',
-    time: '2026-11-08T10:45:00+08:00',
-    read: true
-  },
-  {
-    id: 'NOTIF-003',
-    userId: '2024-00001',
-    title: 'Ticket Cancelled',
-    body: 'Your ticket REG-022 at the Registrar’s Office was cancelled.',
-    type: 'danger',
-    time: '2026-11-05T14:00:00+08:00',
-    read: true
-  }
-];
-
-// --------------------------------------------------------------------------
-// 5. STORAGE, MIGRATION & CLIENT CACHE
-// --------------------------------------------------------------------------
-function cloneSeed(data) {
-  return JSON.parse(JSON.stringify(data));
-}
-
-function loadFromStorage(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : cloneSeed(fallback);
-  } catch (e) {
-    console.error(`Error loading ${key} from storage:`, e);
-    return cloneSeed(fallback);
-  }
-}
 
 function normalizeUserRecord(u) {
   let firstName = u.firstName || '';
@@ -929,6 +696,9 @@ function sanitizeSessionUser(user) {
   if (!user) return null;
   const normalized = normalizeUserRecord(user);
   const { password, ...safeUser } = normalized;
+  if (user.token) {
+    safeUser.token = user.token;
+  }
   return safeUser;
 }
 
@@ -971,23 +741,14 @@ function clearSessionUser() {
   sessionStorage.removeItem(STORAGE_KEYS.SESSION);
 }
 
-let users = loadFromStorage(STORAGE_KEYS.USERS, SEED_USERS).map(normalizeUserRecord);
-let offices = loadFromStorage(STORAGE_KEYS.OFFICES, SEED_OFFICES).map(normalizeOfficeRecord);
-let tickets = loadFromStorage(STORAGE_KEYS.TICKETS, SEED_TICKETS).map(normalizeTicketRecord);
-let notifications = loadFromStorage(STORAGE_KEYS.NOTIFICATIONS, SEED_NOTIFICATIONS);
-let counters = loadFromStorage(STORAGE_KEYS.COUNTERS, SEED_COUNTERS);
+let users = [];
+let offices = [];
+let tickets = [];
+let notifications = [];
 let currentUser = loadSessionUser();
 
 // Temporary state for the Join Queue modal
 let pendingQueueOfficeId = null;
-
-function persistMockStore() {
-  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-  localStorage.setItem(STORAGE_KEYS.OFFICES, JSON.stringify(offices));
-  localStorage.setItem(STORAGE_KEYS.TICKETS, JSON.stringify(tickets));
-  localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifications));
-  localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(counters));
-}
 
 function getUserFullName(user) {
   if (!user) return '';
@@ -1055,18 +816,6 @@ function getStudentQueueMetrics(ticket) {
   };
 }
 
-function pushMockNotification({ userId, title, body, type }) {
-  notifications.unshift({
-    id: `NOTIF-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    userId,
-    title,
-    body,
-    type: type || 'info',
-    time: new Date().toISOString(),
-    read: false
-  });
-}
-
 // --------------------------------------------------------------------------
 // 6. BACKEND HTTP API LAYER (http://localhost:8080/api)
 // --------------------------------------------------------------------------
@@ -1089,9 +838,13 @@ async function requestJson(path, options = {}) {
   const targetUrl = `${API_BASE_URL}${path}`;
   let res;
   try {
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (currentUser && currentUser.token && !headers.Authorization) {
+      headers.Authorization = `Bearer ${currentUser.token}`;
+    }
     res = await fetch(targetUrl, {
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options,
+      headers,
       signal: controller.signal
     });
   } catch (networkErr) {
@@ -1124,7 +877,7 @@ async function requestJson(path, options = {}) {
         res.status
       );
     }
-    const err = new Error((data && data.error) || `Request failed (${res.status}).`);
+    const err = new Error((data && (data.message || data.error)) || `Request failed (${res.status}).`);
     err.status = res.status;
     throw err;
   }
@@ -1154,6 +907,13 @@ const api = {
   },
 
   async logout() {
+    if (currentUser && currentUser.token) {
+      try {
+        await requestJson('/auth/logout', { method: 'POST' });
+      } catch {
+        // Ignore network errors during logout cleanup
+      }
+    }
     currentUser = null;
     tickets = [];
     notifications = [];
@@ -1347,6 +1107,22 @@ const api = {
     return sanitizeSessionUser(updated);
   },
 
+  async updateUser(userId, { firstName, lastName, role }) {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      throw new Error('Unauthorized action.');
+    }
+    const targetId = Number(userId);
+    const res = await requestJson(`/admin/users/${encodeURIComponent(targetId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ firstName, lastName, role })
+    });
+    return {
+      success: Boolean(res && res.success),
+      message: (res && res.message) || 'User updated successfully.',
+      user: res && res.user ? sanitizeSessionUser(res.user) : null
+    };
+  },
+
   async createUser({ universityId, username, firstName, lastName, email, phoneNumber, password, role, assignedOffice }) {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       throw new Error('Unauthorized action.');
@@ -1418,6 +1194,7 @@ function showScreen(screenId) {
   document.querySelectorAll('.sidebar').forEach(s => s.classList.remove('sidebar--open'));
   setSidebarOverlay(false);
   closeJoinQueueModal(true);
+  closeEditUserModal(true);
 }
 
 function resetPasswordFieldVisibility(inputId, toggleBtnId) {
@@ -2741,39 +2518,404 @@ async function handleAddOffice(e) {
   });
 }
 
+function createAdminLockIcon() {
+  const badge = document.createElement('span');
+  badge.className = 'admin-lock-badge';
+  badge.title = 'Admin accounts cannot be managed here';
+  badge.setAttribute('aria-label', 'Admin accounts cannot be managed here');
+  badge.setAttribute('role', 'img');
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', '15');
+  svg.setAttribute('height', '15');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const rect = document.createElementNS(svgNS, 'rect');
+  rect.setAttribute('x', '3');
+  rect.setAttribute('y', '11');
+  rect.setAttribute('width', '18');
+  rect.setAttribute('height', '11');
+  rect.setAttribute('rx', '2');
+  rect.setAttribute('ry', '2');
+
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', 'M7 11V7a5 5 0 0 1 10 0v4');
+
+  svg.appendChild(rect);
+  svg.appendChild(path);
+  badge.appendChild(svg);
+  return badge;
+}
+
 function renderAdminUserTable() {
   const tbody = document.getElementById('admin-users-tbody');
   if (!tbody) return;
 
-  tbody.innerHTML = users.map(u => {
-    const fullName = getUserFullName(u);
-    const statusLower = u.accountStatus.toLowerCase();
-    const isActive = u.accountStatus === ACCOUNT_STATUS.ACTIVE;
-    return `
-      <tr>
-        <td><strong>${escapeHtml(u.universityId || u.id)}</strong></td>
-        <td>${escapeHtml(fullName)}</td>
-        <td>${escapeHtml(u.email)}</td>
-        <td><span class="role-badge role-badge--${escapeHtml(u.role.toLowerCase())}">${escapeHtml(u.role)}</span></td>
-        <td>
-          <span class="account-status account-status--${escapeHtml(statusLower)}">
-            ${escapeHtml(u.accountStatus)}
-          </span>
-        </td>
-        <td class="table-actions">
-          <button type="button" class="btn-table-action ${isActive ? 'btn-danger-sm' : 'btn-success-sm'}" data-action="toggle-user" data-id="${escapeHtml(u.id)}">
-            ${isActive ? 'Deactivate' : 'Activate'}
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join('');
+  const tableContainer = tbody.closest('.table-container');
+  const prevWinY = window.scrollY;
+  const prevScrollLeft = tableContainer ? tableContainer.scrollLeft : 0;
+  const prevScrollTop = tableContainer ? tableContainer.scrollTop : 0;
 
-  tbody.querySelectorAll('.btn-table-action').forEach(btn => {
-    btn.addEventListener('click', () => {
-      toggleUserStatus(btn.dataset.id);
-    });
+  tbody.textContent = '';
+
+  users.forEach(u => {
+    const tr = document.createElement('tr');
+    tr.dataset.userId = String(u.id);
+
+    const tdId = document.createElement('td');
+    const strongId = document.createElement('strong');
+    strongId.textContent = String(u.universityId || u.id || '');
+    tdId.appendChild(strongId);
+
+    const tdName = document.createElement('td');
+    tdName.textContent = getUserFullName(u);
+
+    const tdEmail = document.createElement('td');
+    tdEmail.textContent = String(u.email || '');
+
+    const roleUpper = String(u.role || 'STUDENT').toUpperCase();
+    const roleLower = roleUpper.toLowerCase();
+    const tdRole = document.createElement('td');
+    const roleBadge = document.createElement('span');
+    roleBadge.className = `role-badge role-badge--${roleLower}`;
+    roleBadge.textContent = roleUpper;
+    tdRole.appendChild(roleBadge);
+
+    const statusUpper = String(u.accountStatus || ACCOUNT_STATUS.ACTIVE).toUpperCase();
+    const statusLower = statusUpper.toLowerCase();
+    const isActive = statusUpper === ACCOUNT_STATUS.ACTIVE;
+    const tdStatus = document.createElement('td');
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `account-status account-status--${statusLower}`;
+    statusBadge.textContent = statusUpper;
+    tdStatus.appendChild(statusBadge);
+
+    const tdActions = document.createElement('td');
+    tdActions.className = 'table-actions';
+
+    if (roleUpper === 'ADMIN') {
+      tdActions.appendChild(createAdminLockIcon());
+    } else {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-table-action btn-indigo-outline-sm';
+      editBtn.textContent = 'Edit';
+      editBtn.dataset.action = 'edit-user';
+      editBtn.dataset.id = String(u.id);
+      editBtn.addEventListener('click', () => openEditUserModal(u.id, editBtn));
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = `btn-table-action ${isActive ? 'btn-danger-sm' : 'btn-success-sm'}`;
+      toggleBtn.textContent = isActive ? 'Deactivate' : 'Activate';
+      toggleBtn.dataset.action = 'toggle-user';
+      toggleBtn.dataset.id = String(u.id);
+      toggleBtn.addEventListener('click', () => toggleUserStatus(u.id));
+
+      tdActions.appendChild(editBtn);
+      tdActions.appendChild(toggleBtn);
+    }
+
+    tr.appendChild(tdId);
+    tr.appendChild(tdName);
+    tr.appendChild(tdEmail);
+    tr.appendChild(tdRole);
+    tr.appendChild(tdStatus);
+    tr.appendChild(tdActions);
+    tbody.appendChild(tr);
   });
+
+  if (tableContainer) {
+    tableContainer.scrollLeft = prevScrollLeft;
+    tableContainer.scrollTop = prevScrollTop;
+  }
+  if (window.scrollY !== prevWinY) {
+    window.scrollTo({ top: prevWinY, behavior: 'auto' });
+  }
+}
+
+// Edit User modal state & handlers
+let editUserTarget = null;
+let editUserFocusBefore = null;
+let editUserCloseTimer = null;
+let editUserSaving = false;
+let editUserRoleConfirmed = false;
+
+const EDIT_NAME_ALLOWED_RE = /^[\p{L} '\-.]+$/u;
+const EDIT_NAME_HAS_LETTER_RE = /\p{L}/u;
+
+function validateEditUserNameField(raw, label) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) {
+    return { ok: false, error: `${label} is required.` };
+  }
+  if (trimmed.length > 100) {
+    return { ok: false, error: `${label} must be 100 characters or fewer.` };
+  }
+  if (!EDIT_NAME_ALLOWED_RE.test(trimmed) || !EDIT_NAME_HAS_LETTER_RE.test(trimmed)) {
+    return { ok: false, error: `${label} can only contain letters, spaces, hyphens, apostrophes, and periods.` };
+  }
+  return { ok: true, value: trimmed };
+}
+
+function setEditUserServerError(message) {
+  const errEl = document.getElementById('edit-user-server-error');
+  if (!errEl) return;
+  if (message) {
+    errEl.textContent = message;
+    errEl.hidden = false;
+  } else {
+    errEl.textContent = '';
+    errEl.hidden = true;
+  }
+}
+
+function setEditUserSavingState(saving) {
+  editUserSaving = saving;
+  const firstInput = document.getElementById('edit-user-first-name');
+  const lastInput = document.getElementById('edit-user-last-name');
+  const roleSelect = document.getElementById('edit-user-role');
+  const cancelBtn = document.getElementById('btn-cancel-edit-user');
+  const closeBtn = document.getElementById('btn-close-edit-user-modal');
+  const saveBtn = document.getElementById('btn-save-edit-user');
+  const spinner = document.getElementById('edit-user-save-spinner');
+  const label = document.getElementById('edit-user-save-label');
+
+  [firstInput, lastInput, roleSelect, cancelBtn, closeBtn].forEach(el => {
+    if (el) el.disabled = saving;
+  });
+  if (spinner) spinner.hidden = !saving;
+  if (saving) {
+    if (saveBtn) saveBtn.disabled = true;
+    if (label) label.textContent = 'Saving...';
+  } else {
+    syncEditUserFormState();
+  }
+}
+
+function syncEditUserFormState({ showFieldErrors = false } = {}) {
+  if (!editUserTarget) return false;
+
+  const firstInput = document.getElementById('edit-user-first-name');
+  const lastInput = document.getElementById('edit-user-last-name');
+  const roleSelect = document.getElementById('edit-user-role');
+  const firstErr = document.getElementById('edit-user-first-name-error');
+  const lastErr = document.getElementById('edit-user-last-name-error');
+  const roleNote = document.getElementById('edit-user-role-note');
+  const confirmBox = document.getElementById('edit-user-confirm-box');
+  const confirmText = document.getElementById('edit-user-confirm-text');
+  const saveBtn = document.getElementById('btn-save-edit-user');
+  const saveLabel = document.getElementById('edit-user-save-label');
+
+  const firstCheck = validateEditUserNameField(firstInput ? firstInput.value : '', 'First name');
+  const lastCheck = validateEditUserNameField(lastInput ? lastInput.value : '', 'Last name');
+  const selectedRole = roleSelect ? roleSelect.value : editUserTarget.role;
+
+  if (firstErr && firstInput) {
+    const showFirst = !firstCheck.ok && (showFieldErrors || firstInput.value.trim() !== editUserTarget.firstName);
+    firstErr.textContent = showFirst ? firstCheck.error : '';
+    firstErr.hidden = !showFirst;
+    firstInput.classList.toggle('input-invalid', showFirst);
+  }
+  if (lastErr && lastInput) {
+    const showLast = !lastCheck.ok && (showFieldErrors || lastInput.value.trim() !== editUserTarget.lastName);
+    lastErr.textContent = showLast ? lastCheck.error : '';
+    lastErr.hidden = !showLast;
+    lastInput.classList.toggle('input-invalid', showLast);
+  }
+
+  const nameChanged = (firstCheck.ok ? firstCheck.value : (firstInput ? firstInput.value.trim() : '')) !== editUserTarget.firstName
+    || (lastCheck.ok ? lastCheck.value : (lastInput ? lastInput.value.trim() : '')) !== editUserTarget.lastName;
+  const roleChanged = selectedRole !== editUserTarget.role;
+  const hasChanges = nameChanged || roleChanged;
+  const isValid = firstCheck.ok && lastCheck.ok && (selectedRole === 'STUDENT' || selectedRole === 'STAFF');
+
+  if (roleNote) {
+    if (roleChanged && selectedRole === 'STUDENT') {
+      roleNote.textContent = 'Changing this user from Staff to Student will set all of their active office assignments to Inactive. They must have no currently called tickets.';
+      roleNote.hidden = false;
+    } else if (roleChanged && selectedRole === 'STAFF') {
+      roleNote.textContent = 'Changing this user from Student to Staff requires that they have no active (Waiting or Called) tickets. Past ticket history stays as it is.';
+      roleNote.hidden = false;
+    } else {
+      roleNote.textContent = '';
+      roleNote.hidden = true;
+    }
+  }
+
+  if (!roleChanged) {
+    editUserRoleConfirmed = false;
+  }
+
+  if (confirmBox && confirmText) {
+    if (roleChanged && editUserRoleConfirmed) {
+      confirmText.textContent = `Confirm role change: switch ${editUserTarget.universityId || editUserTarget.id} from ${editUserTarget.role} to ${selectedRole}? Click "Confirm Role Change" below to save.`;
+      confirmBox.hidden = false;
+    } else {
+      confirmText.textContent = '';
+      confirmBox.hidden = true;
+    }
+  }
+
+  if (!editUserSaving) {
+    if (saveLabel) {
+      saveLabel.textContent = (roleChanged && editUserRoleConfirmed) ? 'Confirm Role Change' : 'Save Changes';
+    }
+    if (saveBtn) {
+      saveBtn.disabled = !hasChanges || !isValid;
+    }
+  }
+
+  return hasChanges && isValid;
+}
+
+function openEditUserModal(userId, triggerEl = null) {
+  if (!guardRoleAccess('admin')) return;
+  const targetId = Number(userId);
+  const user = users.find(u => Number(u.id) === targetId);
+  if (!user) return;
+  if (String(user.role || '').toUpperCase() === 'ADMIN') {
+    qlPopup.alert('warning', 'Action Not Permitted', 'Admin accounts cannot be managed here.');
+    return;
+  }
+
+  editUserTarget = {
+    id: user.id,
+    universityId: user.universityId || String(user.id),
+    email: user.email || '',
+    firstName: user.firstName || '',
+    lastName: user.lastName || '',
+    role: String(user.role || 'STUDENT').toUpperCase()
+  };
+  editUserRoleConfirmed = false;
+  editUserSaving = false;
+
+  const modal = document.getElementById('edit-user-modal');
+  const chipId = document.getElementById('edit-user-chip-id');
+  const chipEmail = document.getElementById('edit-user-chip-email');
+  const firstInput = document.getElementById('edit-user-first-name');
+  const lastInput = document.getElementById('edit-user-last-name');
+  const roleSelect = document.getElementById('edit-user-role');
+
+  if (editUserCloseTimer) {
+    clearTimeout(editUserCloseTimer);
+    editUserCloseTimer = null;
+    if (modal) modal.classList.remove('modal-overlay--closing');
+  }
+
+  if (chipId) chipId.textContent = editUserTarget.universityId;
+  if (chipEmail) chipEmail.textContent = editUserTarget.email;
+  if (firstInput) {
+    firstInput.value = editUserTarget.firstName;
+    firstInput.classList.remove('input-invalid');
+  }
+  if (lastInput) {
+    lastInput.value = editUserTarget.lastName;
+    lastInput.classList.remove('input-invalid');
+  }
+  if (roleSelect) {
+    roleSelect.value = editUserTarget.role === 'STAFF' ? 'STAFF' : 'STUDENT';
+  }
+
+  setEditUserServerError('');
+  setEditUserSavingState(false);
+
+  if (modal) {
+    editUserFocusBefore = triggerEl || document.activeElement;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    qlPopup._syncScrollLock();
+    requestAnimationFrame(() => {
+      if (firstInput) firstInput.focus();
+    });
+  }
+}
+
+function closeEditUserModal(immediate = false) {
+  if (editUserSaving && !immediate) return;
+  const modal = document.getElementById('edit-user-modal');
+  if (!modal || modal.hidden || editUserCloseTimer) {
+    editUserTarget = null;
+    editUserRoleConfirmed = false;
+    return;
+  }
+
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = () => {
+    editUserCloseTimer = null;
+    editUserTarget = null;
+    editUserRoleConfirmed = false;
+    modal.classList.remove('modal-overlay--closing');
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    qlPopup._syncScrollLock();
+    if (editUserFocusBefore && typeof editUserFocusBefore.focus === 'function') {
+      editUserFocusBefore.focus();
+    }
+    editUserFocusBefore = null;
+  };
+
+  if (immediate || reduced) {
+    finish();
+  } else {
+    modal.classList.add('modal-overlay--closing');
+    editUserCloseTimer = setTimeout(finish, 160);
+  }
+}
+
+async function handleSaveEditUser(e) {
+  e.preventDefault();
+  if (!editUserTarget || editUserSaving || !guardRoleAccess('admin')) return;
+
+  setEditUserServerError('');
+  const ok = syncEditUserFormState({ showFieldErrors: true });
+  if (!ok) return;
+
+  const firstInput = document.getElementById('edit-user-first-name');
+  const lastInput = document.getElementById('edit-user-last-name');
+  const roleSelect = document.getElementById('edit-user-role');
+
+  const firstName = firstInput.value.trim();
+  const lastName = lastInput.value.trim();
+  const role = roleSelect.value;
+  const roleChanged = role !== editUserTarget.role;
+
+  // Second confirm step whenever the role is changing
+  if (roleChanged && !editUserRoleConfirmed) {
+    editUserRoleConfirmed = true;
+    syncEditUserFormState({ showFieldErrors: true });
+    return;
+  }
+
+  setEditUserSavingState(true);
+  try {
+    const res = await api.updateUser(editUserTarget.id, { firstName, lastName, role });
+    if (res.user) {
+      const idx = users.findIndex(u => Number(u.id) === Number(res.user.id));
+      if (idx !== -1) {
+        users[idx] = res.user;
+      }
+      renderAdminUserTable();
+      renderAdminOverviewStats();
+    }
+    editUserSaving = false;
+    closeEditUserModal();
+    qlPopup.toast('success', res.message || 'User updated successfully.');
+  } catch (err) {
+    editUserRoleConfirmed = false;
+    setEditUserSavingState(false);
+    const msg = (err && err.isConnectionError)
+      ? "Could not reach the server right now. Please check your connection and try again."
+      : ((err && err.message) || 'Unable to update user. Please try again.');
+    setEditUserServerError(msg);
+  }
 }
 
 function toggleUserStatus(userId) {
@@ -3208,6 +3350,57 @@ function initEventListeners() {
     });
   }
   if (addUserForm) addUserForm.addEventListener('submit', handleAddUser);
+
+  // Admin: Edit User Modal
+  const editUserModal = document.getElementById('edit-user-modal');
+  const editUserForm = document.getElementById('edit-user-form');
+  const btnCloseEditUser = document.getElementById('btn-close-edit-user-modal');
+  const btnCancelEditUser = document.getElementById('btn-cancel-edit-user');
+  const editFirstInput = document.getElementById('edit-user-first-name');
+  const editLastInput = document.getElementById('edit-user-last-name');
+  const editRoleSelect = document.getElementById('edit-user-role');
+
+  if (btnCloseEditUser) btnCloseEditUser.addEventListener('click', () => closeEditUserModal());
+  if (btnCancelEditUser) btnCancelEditUser.addEventListener('click', () => closeEditUserModal());
+  if (editUserForm) editUserForm.addEventListener('submit', handleSaveEditUser);
+
+  const onEditFieldChange = () => {
+    editUserRoleConfirmed = false;
+    setEditUserServerError('');
+    syncEditUserFormState();
+  };
+  if (editFirstInput) editFirstInput.addEventListener('input', onEditFieldChange);
+  if (editLastInput) editLastInput.addEventListener('input', onEditFieldChange);
+  if (editRoleSelect) editRoleSelect.addEventListener('change', onEditFieldChange);
+
+  if (editUserModal) {
+    editUserModal.addEventListener('click', e => {
+      if (e.target === editUserModal) closeEditUserModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (editUserModal.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeEditUserModal();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = Array.from(editUserModal.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(el => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
 }
 
 // --------------------------------------------------------------------------
